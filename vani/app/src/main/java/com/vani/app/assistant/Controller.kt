@@ -88,15 +88,30 @@ class Controller(private val ctx: Context, private val repo: Repo, private val s
         set { it.copy(pending = Pending(title, steps, inputs, missing, fromAi, risky, launch), status = "Waiting for your approval") }
     }
 
-    fun approve(extraInputs: Map<String, String>) {
-        val p = _state.value.pending ?: return
-        val all = p.inputs + extraInputs
-        val miss = InputTemplate.missing(p.steps, all)
-        if (miss.isNotEmpty()) { set { it.copy(error = "Fill in: ${miss.joinToString()}") }; return }
-        set { it.copy(pending = null) }
-        execute(p.title, p.steps, all, p.launch)
-    }
-    fun reject() = set { it.copy(pending = null, status = "Idle") }
+    fun approve(extraInputs: Map<String, String>, saveAsMacro: Boolean = false) {
+            val p = _state.value.pending ?: return
+            val all = p.inputs + extraInputs
+            val miss = InputTemplate.missing(p.steps, all)
+            if (miss.isNotEmpty()) { set { it.copy(error = "Fill in: ${miss.joinToString()}") }; return }
+            set { it.copy(pending = null) }
+            if (saveAsMacro && p.fromAi) {
+                val pkg = p.steps.firstOrNull { it.type == StepType.LAUNCH }?.value ?: "com.vani.app"
+                scope.launch {
+                    repo.saveAction(ActionDef(packageName = pkg, name = p.title, steps = p.steps))
+                }
+            }
+            execute(p.title, p.steps, all, p.launch)
+        }
+
+        fun dryRunPending(extraInputs: Map<String, String>) {
+            val p = _state.value.pending ?: return
+            val all = p.inputs + extraInputs
+            val miss = InputTemplate.missing(p.steps, all)
+            if (miss.isNotEmpty()) { set { it.copy(error = "Fill in: ${miss.joinToString()}") }; return }
+            execute("Dry Run: " + p.title, p.steps, all, p.launch)
+        }
+
+        fun reject() = set { it.copy(pending = null, status = "Idle") }
 
     /** Runs steps via the AccessibilityService. [stop] cancels the coroutine, which aborts at the next suspension point. */
     fun execute(title: String, steps: List<Step>, inputs: Map<String, String>, openIntent: Intent? = null) {

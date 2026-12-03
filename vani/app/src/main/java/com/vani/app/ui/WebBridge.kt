@@ -150,7 +150,18 @@ class WebBridge(private val a: MainActivity) {
         "saveAlias" -> { app.repo.saveAlias(q.dec("alias")); JsonNull }
         "deleteAlias" -> { app.repo.deleteAlias(q.str("alias")); JsonNull }
         // assistant
-        "listen" -> { app.controller.startListening("Mic tap"); JsonNull }
+                "listen" -> { app.controller.startListening("Mic tap"); JsonNull }
+                "dryRunPending" -> {
+                    val inps: Map<String, String> = q["inputs"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content } ?: emptyMap()
+                    app.controller.dryRunPending(inps)
+                    JsonNull
+                }
+                "approvePending" -> {
+                    val inps: Map<String, String> = q["inputs"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content } ?: emptyMap()
+                    val save = q.bool("saveMacro")
+                    app.controller.approve(inps, saveAsMacro = save)
+                    JsonNull
+                }
         "stopListen" -> { app.controller.cancelListening(); JsonNull }
         "stop" -> { app.controller.stop(); JsonNull }
         "command" -> { app.controller.handle(q.str("text")); JsonNull }

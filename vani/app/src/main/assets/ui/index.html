@@ -450,11 +450,16 @@ window.__back=()=>{if(sheetOpen()){closeSheet();return true}const cur=document.q
 function trigText(){const p=S.prefs;const l=['mic tap','Quick Settings tile'];if(p.wakeEnabled)l.unshift('wake word “Vani”');if(p.volumeDoubleDown)l.push('Volume Down ×2');if(p.volumeUpDown)l.push('Volume Up + Down');if(p.floatingButton)l.push('floating button');return 'Active triggers: '+l.join(', ')+'. The power button can’t be used: Android doesn’t let apps intercept it.'}
 function pendingCard(p){
   const ok=p.missing.every(v=>(S.pin[v]||'').trim());
-  return '<div class="card pcard"><span class="albl">'+(p.fromAi?'Gemini plan — review before running':'Confirm')+'</span><h3>'+esc(p.title)+'</h3>'
+  return '<div class="card pcard"><span class="albl">'+(p.fromAi?'AI Authoring Timeline · Explore once & compile':'Confirm')+'</span><h3>'+esc(p.title)+'</h3>'
    +(p.risky.length?'<div class="amb">⚠ Contains risky words: '+esc(p.risky.join(', '))+'. Check every step.</div>':'')
-   +'<ol style="padding-left:20px;font-size:12px;overflow-wrap:anywhere">'+p.steps.map(s=>'<li>'+esc(sdesc(applyIn(s,p.inputs)))+'</li>').join('')+'</ol>'
+   +'<div class="timeline" style="margin:8px 0;display:flex;flex-direction:column;gap:6px">'
+   +p.steps.map((s,i)=>{
+      const isAi=s.type==='AI_STEP',isWait=s.type==='WAIT_UNTIL',isCond=s.type==='IF_PRESENT';
+      const badge=isAi?'<span class="chip p" style="font-size:10px">AI live</span>':isWait?'<span class="chip" style="font-size:10px">Wait</span>':isCond?'<span class="chip g" style="font-size:10px">Condition</span>':'';
+      return '<div class="row" style="font-size:12px;background:rgba(127,127,127,.08);padding:6px 8px;border-radius:8px"><span class="mono" style="opacity:.6">'+(i+1)+'.</span><span class="sp" style="overflow-wrap:anywhere">'+esc(sdesc(applyIn(s,p.inputs)))+'</span>'+badge+'</div>';
+    }).join('')+'</div>'
    +p.missing.map(v=>'<input class="f" data-in="pin" data-v="'+esc(v)+'" placeholder="'+esc(v)+'" value="'+esc(S.pin[v]||'')+'">').join('')
-   +'<div class="row"><button class="btn g sp" data-a="reject">Cancel</button><button class="btn sp" id="pRun" data-a="approve" '+(ok?'':'disabled')+'>'+ic('play')+' Run</button></div></div>';
+   +'<div class="row"><button class="btn g sp" data-a="reject">Cancel</button><button class="chip" data-a="dryRun" '+(ok?'':'disabled')+'>'+ic('spark')+' Dry run</button><button class="btn sp" id="pRun" data-a="approve" '+(ok?'':'disabled')+'>'+ic('play')+' Save macro</button></div></div>';
 }
 function applyIn(s,inp){const f=t=>t==null?t:t.replace(VAR,(m,k)=>inp[k.trim()]!=null?inp[k.trim()]:m);return {...s,value:f(s.value),target:s.target?{...s.target,text:f(s.target.text),contentDesc:f(s.target.contentDesc)}:s.target}}
 function renderHome(){
@@ -501,12 +506,16 @@ function openAct(id){
   const x=S.actions.find(a=>a.id==id);if(!x)return;
   if(!x.steps.length){ED={p:x.packageName,id:x.id,name:x.name,steps:[],phrases:x.phrases||[],rec:false};return renderEditor()}
   const vars=varsOf(x.steps),rw=S.prefs.confirmRisky?risky(x.name,x.steps):[];
-  openSheet('<div class="row"><h3 class="sp">'+esc(x.name)+'</h3><button class="chip" data-a="closeSheet">Close</button></div><span class="albl">Steps</span>'
-   +'<ol style="padding:10px 12px 10px 32px;border-radius:14px;background:rgba(127,127,127,.09);overflow-wrap:anywhere;font-size:13px">'+x.steps.map(s=>'<li>'+esc(sdesc(s))+'</li>').join('')+'</ol>'
+  openSheet('<div class="row"><h3 class="sp">'+esc(x.name)+'</h3><button class="chip" data-a="closeSheet">Close</button></div><span class="albl">Timeline & Steps</span>'
+   +'<div class="timeline" style="margin:8px 0;display:flex;flex-direction:column;gap:6px">'
+   +x.steps.map((s,i)=>{
+      const isAi=s.type==='AI_STEP';
+      return '<div class="row" style="font-size:12px;background:rgba(127,127,127,.09);padding:6px 10px;border-radius:8px"><b style="opacity:.6">'+(i+1)+'.</b><span class="sp" style="overflow-wrap:anywhere">'+esc(sdesc(s))+'</span>'+(isAi?'<span class="chip p" style="font-size:10px">AI</span>':'')+'</div>';
+    }).join('')+'</div>'
    +vars.map((v,i)=>'<input class="f" data-in="rv" data-v="'+esc(v)+'" placeholder="'+esc(v)+'">').join('')
    +(rw.length?'<div class="amb">⚠ This looks like: '+esc(rw.join(', '))+'. You will be asked to confirm.</div>':'')
    +'<button class="btn d" data-a="delAct" data-id="'+x.id+'">'+ic('trash')+' Delete this action</button>'
-   +'<div class="row"><button class="btn g sp" data-a="editAct" data-id="'+x.id+'">'+ic('edit')+' Edit</button><button class="btn sp" id="sRun" data-a="runAct" data-id="'+x.id+'" '+(vars.length?'disabled':'')+'>'+ic('play')+' Run</button></div>');
+   +'<div class="row"><button class="chip" data-a="dryRunAct" data-id="'+x.id+'">'+ic('spark')+' Test run</button><button class="btn g sp" data-a="editAct" data-id="'+x.id+'">'+ic('edit')+' Edit</button><button class="btn sp" id="sRun" data-a="runAct" data-id="'+x.id+'" '+(vars.length?'disabled':'')+'>'+ic('play')+' Run</button></div>');
   S.armed=false;
 }
 function runInputs(){const m={};document.querySelectorAll('#shb [data-in=rv]').forEach(i=>m[i.dataset.v]=i.value.trim());return m}
@@ -520,8 +529,8 @@ function renderEditor(){
      +(e.rec?'':'<button class="btn g" data-a="togAdv">Hide steps</button>')
     :(e.steps.length?'<span class="albl">Steps</span><ol style="padding:10px 12px 10px 32px;border-radius:14px;background:rgba(127,127,127,.09);overflow-wrap:anywhere;font-size:13px">'+e.steps.map(s=>'<li>'+esc(sdesc(s))+'</li>').join('')+'</ol>':'')
      +'<button class="btn g" data-a="togAdv">'+ic('sliders')+' Edit steps by hand</button>')
-   +(e.rec?'':'<span class="albl">What should it do?</span><textarea class="f" data-in="aiq" rows="3" placeholder="e.g. Open the chat with {contact}, type {message}, press Send">'+esc(e.ai||'')+'</textarea><button class="btn" data-a="aiDraft">'+ic('spark')+' '+(e.steps.length?'Redo with AI':'Create with AI')+'</button><div class="mut" id="aiMsg">'+esc(e.aiMsg||'')+'</div>')
-   +'<div class="row"><button class="btn g sp" data-a="closeSheet">Discard</button><button class="btn sp" id="edSave" data-a="saveEd">Save</button></div>');
+   +(e.rec?'':'<span class="albl">What should it do?</span><textarea class="f" data-in="aiq" rows="3" placeholder="e.g. Open the chat with {contact}, type {message}, press Send">'+esc(e.ai||'')+'</textarea><div class="row"><button class="btn sp" data-a="aiDraft">'+ic('spark')+' '+(e.steps.length?'Redo with AI':'Create with AI')+'</button><button class="chip" data-a="edDryRun">'+ic('play')+' Test steps</button></div><div class="mut" id="aiMsg">'+esc(e.aiMsg||'')+'</div>')
+      +'<div class="row"><button class="btn g sp" data-a="closeSheet">Discard</button><button class="btn sp" id="edSave" data-a="saveEd">Save</button></div>');
   edReady();
 }
 function stepCard(s,i){
