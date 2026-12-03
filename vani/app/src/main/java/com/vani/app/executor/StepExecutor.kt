@@ -57,11 +57,20 @@ class StepExecutor(
     }
 
     /** Runs one step with retries and self-healing fallback; used by the per-step Test button. */
-        suspend fun runStep(step: Step): String {
+        suspend fun runStep(
+            step: Step,
+            vars: MutableMap<String, String> = mutableMapOf(),
+            onSetSkipNext: (Boolean) -> Unit = {},
+            onSetErrorPolicy: (String) -> Unit = {},
+        ): String {
             var last = "unknown error"
             repeat(step.retries.coerceAtLeast(0) + 1) { attempt ->
                 currentCoroutineContext().ensureActive()
-                try { return attemptStep(step) } catch (e: StepFailure) { last = e.message ?: last }
+                try {
+                    return attemptStep(step, vars, onSetSkipNext, onSetErrorPolicy)
+                } catch (e: StepFailure) {
+                    last = e.message ?: last
+                }
                 if (attempt < step.retries) driver.pause(400)
             }
             // Self-healing attempt: if targeting a missing node, search by label across all screen text
@@ -80,16 +89,6 @@ class StepExecutor(
                     }
                     if (ok) return "${step.type.label} via self-healing fallback"
                 }
-            }
-            throw StepFailure(last)
-        },
-            onSetErrorPolicy: (String) -> Unit = {},
-        ): String {
-            var last = "unknown error"
-            repeat(step.retries.coerceAtLeast(0) + 1) { attempt ->
-                currentCoroutineContext().ensureActive()
-                try { return attemptStep(step, vars, onSetSkipNext, onSetErrorPolicy) } catch (e: StepFailure) { last = e.message ?: last }
-                if (attempt < step.retries) driver.pause(400)
             }
             throw StepFailure(last)
         }

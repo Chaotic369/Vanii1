@@ -31,6 +31,8 @@ data class Step(
     val target: Target? = null,
     /** SET_TEXT: text. LAUNCH: package. SCROLL/SWIPE: up|down|left|right. WAIT: millis. OPEN_URL: url. WEB_SEARCH: query. May contain {vars}. */
     val value: String? = null,
+    val holdMs: Long = 700,
+    val elseAction: String? = null,
     val timeoutMs: Long = 5000,
     val retries: Int = 1,
 )
