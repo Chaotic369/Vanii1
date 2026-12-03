@@ -45,9 +45,19 @@ class IntentMatcherTest {
 class PlanValidatorTest {
     private val installed = setOf("com.whatsapp")
     @Test fun acceptsGoodPlan() {
-        val p = Plan("x", listOf(PlanStep("LAUNCH", packageName = "com.whatsapp"), PlanStep("TAP", text = "Chats"), PlanStep("SET_TEXT", text = "Search", value = "hi"), PlanStep("SCROLL", value = "down")))
-        assertTrue(PlanValidator.validate(p, installed) is PlanResult.Ok)
-    }
+            val p = Plan("x", listOf(
+                PlanStep("LAUNCH", packageName = "com.whatsapp"),
+                PlanStep("TAP", text = "Chats"),
+                PlanStep("SET_TEXT", text = "Search", value = "hi"),
+                PlanStep("SCROLL", value = "down"),
+                PlanStep("HOLD", text = "Chats", holdMs = 900),
+                PlanStep("WAIT_UNTIL", value = "settled", timeoutMs = 2000),
+                PlanStep("IF_PRESENT", value = "Allow", elseAction = "skip_next"),
+                PlanStep("ON_ERROR", value = "continue"),
+                PlanStep("AI_STEP", value = "dismiss any popup")
+            ))
+            assertTrue(PlanValidator.validate(p, installed) is PlanResult.Ok)
+        }
     @Test fun rejectsUnknownTypeUnknownAppAndMissingTarget() {
         val p = Plan("x", listOf(PlanStep("HACK"), PlanStep("LAUNCH", packageName = "evil.app"), PlanStep("TAP"), PlanStep("SWIPE", value = "diagonal")))
         val r = PlanValidator.validate(p, installed) as PlanResult.Invalid

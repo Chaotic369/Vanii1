@@ -43,6 +43,11 @@
             <intent-filter><action android:name="android.service.voice.VoiceInteractionService"/></intent-filter>
         </service>
         <service android:name=".assistant.VaniSessionService" android:exported="true"
-            android:permission="android.permission.BIND_VOICE_INTERACTION"/>
-    </application>
+                    android:permission="android.permission.BIND_VOICE_INTERACTION"/>
+                <receiver android:name=".assistant.TriggerReceiver" android:exported="true">
+                    <intent-filter>
+                        <action android:name="com.vani.app.RUN_ACTION"/>
+                    </intent-filter>
+                </receiver>
+            </application>
 </manifest>

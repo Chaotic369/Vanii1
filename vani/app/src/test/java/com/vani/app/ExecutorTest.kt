@@ -110,10 +110,20 @@ class ExecutorTest {
         assertNotNull(StepExecutor(FakeScreen()).run(listOf(Step(StepType.WEB_SEARCH, value = " ", retries = 0)), emptyMap()))
     }
     @Test fun newStepsDescribeWithoutSecrets() {
-        assertEquals("Press Enter / Search", describeStep(Step(StepType.SUBMIT)))
-        assertTrue(describeStep(Step(StepType.WEB_SEARCH, value = "ranchi howrah trains")).contains("ranchi"))
+            assertEquals("Press Enter / Search", describeStep(Step(StepType.SUBMIT)))
+            assertTrue(describeStep(Step(StepType.WEB_SEARCH, value = "ranchi howrah trains")).contains("ranchi"))
+        }
+        @Test fun supportsHoldAndControlFlowSteps() = runTest {
+            val d = FakeScreen()
+            assertEquals("Hold pos=(0.50,0.50) (800 ms)", describeStep(Step(StepType.HOLD, Target(relX = .5f, relY = .5f), holdMs = 800)))
+            assertEquals("Wait until \"settled\"", describeStep(Step(StepType.WAIT_UNTIL, value = "settled")))
+            assertEquals("If present \"Search\"", describeStep(Step(StepType.IF_PRESENT, value = "Search")))
+            assertEquals("On error -> continue", describeStep(Step(StepType.ON_ERROR, value = "continue")))
+            assertEquals("AI step: \"dismiss popup\"", describeStep(Step(StepType.AI_STEP, value = "dismiss popup")))
+            val err = StepExecutor(d).run(listOf(Step(StepType.ON_ERROR, value = "continue"), Step(StepType.WAIT_UNTIL, value = "settled", timeoutMs = 500)), emptyMap())
+            assertNull(err)
+        }
     }
-}
 
 open class FakeScreenBase : ScreenDriver {
     var tapResult = false; var tapCount = 0
