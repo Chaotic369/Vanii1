@@ -18,7 +18,7 @@ object PlanValidator {
         if (plan.steps.size > MAX_STEPS) errors += "The plan has more than $MAX_STEPS steps."
         val steps = plan.steps.mapIndexedNotNull { i, p ->
             val n = i + 1
-            val type = runCatching { StepType.valueOf(p.type.uppercase()) }.getOrNull()
+            val type = runCatching { StepType.valueOf(p.type.trim().uppercase().replace(Regex("[\\s-]+"), "_").replace(Regex("[^A-Z_]"), "")) }.getOrNull()
             if (type == null) { errors += "Step $n: unknown type \"${p.type}\"."; return@mapIndexedNotNull null }
             val target = Target(viewId = p.viewId?.takeIf { it.isNotBlank() }, text = p.text?.takeIf { it.isNotBlank() }, contentDesc = p.contentDesc?.takeIf { it.isNotBlank() })
             val hasTarget = target.viewId != null || target.text != null || target.contentDesc != null
@@ -34,7 +34,11 @@ object PlanValidator {
                     if (p.value == null) errors += "Step $n: SET_TEXT needs value."
                     Step(type, target, p.value)
                 }
-                StepType.SCROLL, StepType.SWIPE -> { if (p.value?.lowercase() !in dirs) errors += "Step $n: direction must be up, down, left or right."; Step(type, value = p.value?.lowercase()) }
+                StepType.SCROLL, StepType.SWIPE -> {
+                                    val d = p.value?.lowercase()?.replace(Regex("[^a-z]"), "")
+                                    if (d !in dirs) errors += "Step $n: direction must be up, down, left or right."
+                                    Step(type, value = d)
+                                }
                 StepType.BACK -> Step(type)
                 StepType.SUBMIT -> Step(type)
                 StepType.OPEN_URL -> { if (p.value.isNullOrBlank()) errors += "Step $n: OPEN_URL needs value (the address)."; Step(type, value = p.value) }
