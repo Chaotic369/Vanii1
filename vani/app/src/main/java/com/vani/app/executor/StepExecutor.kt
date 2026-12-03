@@ -83,29 +83,33 @@ class StepExecutor(private val driver: ScreenDriver, private val pollMs: Long = 
             driver.pause(600); "Searched the web"
         }
         StepType.SET_TEXT -> {
-            val value = step.value ?: ""
-            val deadlineMatch = waitFor(step.timeoutMs) {
-                val root = driver.root() ?: return@waitFor null
-                val m = step.target?.let { NodeFinder.find(root, it, driver.screenSize()) }
-                val n = m?.node?.takeIf { it.editable } ?: root.walk().firstOrNull { it.editable && it.password.not() }
-                n
-            } ?: throw StepFailure("No editable field found for ${step.target?.describe()}")
-            if (deadlineMatch.password) throw StepFailure("Refusing to set text in a password field")
-            if (!deadlineMatch.setText(value)) throw StepFailure("The field rejected the text")
-            // verify without ever logging the text
-            val ok = waitFor(1500) { driver.root()?.walk()?.any { it.editable && it.text == value } == true || value.isEmpty() }
-            if (ok == null) throw StepFailure("Text was not accepted by the field")
-            "Text set (${value.length} chars)"
-        }
+                    val value = step.value ?: ""
+                    // Re-find, set and verify on every poll: the field may still be animating in or be replaced right after a tap (e.g. WhatsApp search).
+                    val ok = waitFor(maxOf(step.timeoutMs, 4000)) {
+                        val root = driver.root() ?: return@waitFor null
+                        val m = step.target?.let { NodeFinder.find(root, it, driver.screenSize()) }
+                        val n = m?.node?.takeIf { it.editable } ?: root.walk().firstOrNull { it.editable && it.password.not() }
+                            ?: return@waitFor null
+                        if (n.password) throw StepFailure("Refusing to set text in a password field")
+                        if (!n.setText(value)) return@waitFor null
+                        driver.pause(250)
+                        // verify without ever logging the text
+                        if (value.isEmpty() || driver.root()?.walk()?.any { it.editable && it.text?.contains(value) == true } == true) true else null
+                    } ?: throw StepFailure("Text was not accepted by the field")
+                    "Text set (${value.length} chars)"
+                }
         StepType.SCROLL -> {
             val dir = step.value ?: "down"
             val root = driver.root() ?: throw StepFailure("No window content available")
             val sc = root.walk().filter { it.scrollable }.firstOrNull()
             val before = root.signature()
-            val ok = sc?.scroll(dir == "down" || dir == "right") ?: driver.swipe(if (dir == "down") "up" else "down")
-            if (!ok) throw StepFailure("Nothing could be scrolled $dir")
-            waitFor(1500) { driver.root()?.signature() != before } ?: throw StepFailure("Screen did not scroll $dir (already at the end?)")
-            "Scrolled $dir"
+            val swipeDir = when (dir) { "down" -> "up"; "up" -> "down"; "left" -> "right"; else -> "left" }
+                        // node scroll first; if the node refuses (nothing to scroll, WebView without scrollable node) fall back to a swipe gesture
+                        val ok = (sc?.scroll(dir == "down" || dir == "right") ?: false) || driver.swipe(swipeDir)
+                        if (!ok) throw StepFailure("Nothing could be scrolled $dir")
+                        val moved = waitFor(1500) { driver.root()?.signature() != before }
+                        // reaching the end of the page is not an error
+                        if (moved == null) "Scrolled $dir (no change, end of page?)" else "Scrolled $dir"
         }
         StepType.SWIPE -> {
             val before = driver.root()?.signature()
