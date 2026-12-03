@@ -148,8 +148,13 @@ class WebBridge(private val a: MainActivity) {
         "contacts" -> if (!has(Manifest.permission.READ_CONTACTS)) buildJsonObject { put("needsPermission", true) }
             else buildJsonObject { put("results", buildJsonArray { app.repo.searchContacts(q.str("q")).forEach { c -> addJsonObject { put("name", c.name); put("number", c.number) } } }) }
         "saveAlias" -> { app.repo.saveAlias(q.dec("alias")); JsonNull }
-        "deleteAlias" -> { app.repo.deleteAlias(q.str("alias")); JsonNull }
-        // assistant
+                "deleteAlias" -> { app.repo.deleteAlias(q.str("alias")); JsonNull }
+                "cleanRecording" -> {
+                    val raw: List<Step> = q.dec("steps")
+                    val cleaned = app.recorder.cleanRecordedSteps(raw)
+                    buildJsonObject { put("steps", enc(cleaned)) }
+                }
+                // assistant
                 "listen" -> { app.controller.startListening("Mic tap"); JsonNull }
                 "dryRunPending" -> {
                     val inps: Map<String, String> = q["inputs"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content } ?: emptyMap()

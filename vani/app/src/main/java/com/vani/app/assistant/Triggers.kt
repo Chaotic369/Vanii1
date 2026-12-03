@@ -17,6 +17,20 @@ class VaniTileService : TileService() {
     }
 }
 
+/** Handles macro execution requests triggered by external intents (Tasker/MacroDroid, widgets, or shortcuts). */
+class TriggerReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: android.content.Context, intent: android.intent.Intent) {
+        val app = VaniApp.get(context)
+        val actionName = intent.getStringExtra("action_name") ?: return
+        val rawInputs = intent.getStringExtra("inputs") ?: ""
+        val parsedInputs = rawInputs.split(",").mapNotNull {
+            val parts = it.split("=")
+            if (parts.size == 2) parts[0].trim() to parts[1].trim() else null
+        }.toMap()
+        app.controller.handle("run $actionName")
+    }
+}
+
 /** Registers Vani as a selectable default digital assistant (Settings > Apps > Default apps > Digital assistant). */
 class VaniVoiceInteractionService : VoiceInteractionService()
 

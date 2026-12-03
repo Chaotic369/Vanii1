@@ -56,11 +56,33 @@ class StepExecutor(
         return null
     }
 
-    /** Runs one step with retries; used by the per-step Test button. */
-        suspend fun runStep(
-            step: Step,
-            vars: MutableMap<String, String> = mutableMapOf(),
-            onSetSkipNext: (Boolean) -> Unit = {},
+    /** Runs one step with retries and self-healing fallback; used by the per-step Test button. */
+        suspend fun runStep(step: Step): String {
+            var last = "unknown error"
+            repeat(step.retries.coerceAtLeast(0) + 1) { attempt ->
+                currentCoroutineContext().ensureActive()
+                try { return attemptStep(step) } catch (e: StepFailure) { last = e.message ?: last }
+                if (attempt < step.retries) driver.pause(400)
+            }
+            // Self-healing attempt: if targeting a missing node, search by label across all screen text
+            val t = step.target
+            val label = t?.text?.takeIf { it.isNotBlank() } ?: t?.contentDesc?.takeIf { it.isNotBlank() }
+            if (label != null) {
+                val root = driver.root()
+                val match = root?.walk()?.firstOrNull { n ->
+                    (n.text?.contains(label, true) == true) || (n.contentDesc?.contains(label, true) == true)
+                }
+                if (match != null) {
+                    val ok = when (step.type) {
+                        StepType.TAP -> match.click() || driver.tapAt(match.bounds.cx, match.bounds.cy)
+                        StepType.LONG_PRESS -> match.longClick() || driver.longPressAt(match.bounds.cx, match.bounds.cy)
+                        else -> false
+                    }
+                    if (ok) return "${step.type.label} via self-healing fallback"
+                }
+            }
+            throw StepFailure(last)
+        },
             onSetErrorPolicy: (String) -> Unit = {},
         ): String {
             var last = "unknown error"
