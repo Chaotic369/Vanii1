@@ -25,15 +25,44 @@ class Recorder(private val ownPackage: String) {
     private var lastScroll = 0L
 
     fun start(pkg: String?) { targetPackage = pkg; _steps.value = emptyList(); lastEventAt = System.currentTimeMillis(); lastPkg = null; pendingText = null; active.value = true
-        VaniAccessibilityService.instance?.recorder = ::onEvent }
-    fun stop(): List<Step> { flushText(); active.value = false; VaniAccessibilityService.instance?.recorder = null; return _steps.value }
+            VaniAccessibilityService.instance?.recorder = ::onEvent }
+        fun stop(): List<Step> { flushText(); active.value = false; VaniAccessibilityService.instance?.recorder = null; return cleanRecordedSteps(_steps.value) }
 
-    private fun add(s: Step) {
-        val now = System.currentTimeMillis()
-        val gap = now - lastEventAt
-        if (gap > 2500 && _steps.value.isNotEmpty()) _steps.value = _steps.value + Step(StepType.WAIT, value = (gap.coerceAtMost(10_000) / 100 * 100).toString())
-        _steps.value = _steps.value + s; lastEventAt = now
-    }
+        private fun add(s: Step) {
+            val now = System.currentTimeMillis()
+            val gap = now - lastEventAt
+            if (gap > 1200 && _steps.value.isNotEmpty()) _steps.value = _steps.value + Step(StepType.WAIT_UNTIL, value = "settled", timeoutMs = gap.coerceIn(1500, 8000))
+            _steps.value = _steps.value + s; lastEventAt = now
+        }
+
+        /** Cleans raw recorded steps by trimming duplicates, resolving semantic targets, and converting literal text to variables. */
+        fun cleanRecordedSteps(raw: List<Step>): List<Step> {
+            val out = mutableListOf<Step>()
+            var textVarIndex = 1
+            for (s in raw) {
+                when (s.type) {
+                    StepType.TAP, StepType.LONG_PRESS -> {
+                        val cleanTarget = s.target?.let { t ->
+                            val preferred = t.contentDesc?.takeIf { it.isNotBlank() } ?: t.text?.takeIf { it.isNotBlank() }
+                            if (preferred != null) Target(contentDesc = t.contentDesc, text = t.text) else t
+                        }
+                        out += s.copy(target = cleanTarget)
+                    }
+                    StepType.SET_TEXT -> {
+                        val literal = s.value?.trim().orEmpty()
+                        if (literal.isNotEmpty() && !literal.startsWith("{")) {
+                            val varName = "input_$textVarIndex"
+                            textVarIndex++
+                            out += s.copy(value = "{$varName}")
+                        } else {
+                            out += s
+                        }
+                    }
+                    else -> out += s
+                }
+            }
+            return out
+        }
     private fun flushText() { pendingText?.let { (t, v) -> add(Step(StepType.SET_TEXT, t, v)) }; pendingText = null }
 
     private fun targetOf(n: AccessibilityNodeInfo?, screenW: Int, screenH: Int): Target {

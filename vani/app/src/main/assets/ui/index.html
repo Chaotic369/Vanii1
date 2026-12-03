@@ -625,14 +625,23 @@ function renderSettings(){
 async function refreshPerms(){try{S.perms=await native('perms');S.prefs=await native('prefs');renderSettings();renderHome()}catch(e){}}
 EV.resume=()=>{refreshPerms();reload()};
 EV.toast=toast;
-EV.recording=d=>{ED={p:d.p,id:0,name:'',steps:d.steps||[],phrases:[],rec:true};tab('acts');if(!ED.steps.length)toast('Nothing was recorded');renderEditor()};
+EV.recording=d=>{
+  ED={p:d.p,id:0,name:'',steps:d.steps||[],phrases:[],rec:true};
+  tab('acts');
+  if(!ED.steps.length)toast('Nothing was recorded');
+  else native('cleanRecording',{steps:ED.steps}).then(res=>{if(res&&res.steps&&res.steps.length){ED.steps=res.steps;if(res.name)ED.name=res.name;renderEditor();toast('Recording cleaned & variables detected')}}).catch(()=>{});
+  renderEditor();
+};
 
 /* ---------- actions (click delegation) ---------- */
 const ACT={
   mic(){S.asst.listening?native('stopListen'):native('listen').catch(fail)},
   go(){const t=$('hi').value.trim();if(!t)return;$('hi').value='';native('command',{text:t}).catch(fail)},
   clearErr(){native('clearError')},stop(){native('stop')},reject(){native('reject')},
-  approve(){const m={};document.querySelectorAll('#dyn [data-in=pin]').forEach(i=>m[i.dataset.v]=i.value.trim());native('approve',{inputs:m}).catch(fail)},
+    approve(){const m={};document.querySelectorAll('#dyn [data-in=pin]').forEach(i=>m[i.dataset.v]=i.value.trim());native('approvePending',{inputs:m,saveMacro:true}).catch(fail)},
+    dryRun(){const m={};document.querySelectorAll('#dyn [data-in=pin]').forEach(i=>m[i.dataset.v]=i.value.trim());native('dryRunPending',{inputs:m}).catch(fail)},
+    dryRunAct(d){const x=S.actions.find(a=>a.id==d.id),inp=runInputs();closeSheet();tab('home');native('dryRunPending',{inputs:inp}).catch(fail)},
+    async edDryRun(){if(!ED||!ED.steps.length)return toast('No steps to test');try{const r=await native('testStep',{step:cleanSteps(ED.steps)[0]});toast(String(r))}catch(e){fail(e)}},
   togApp(d){S.open.has(d.p)?S.open.delete(d.p):S.open.add(d.p);renderApps()},
   async rm(d){if(S.rm!==d.p){S.rm=d.p;renderApps();setTimeout(()=>{if(S.rm===d.p){S.rm=null;renderApps()}},3500);return}S.rm=null;await native('removeApp',{p:d.p}).catch(fail);S.open.delete(d.p);reload()},
   openAct(d){openAct(d.id)},closeSheet(){closeSheet()},
