@@ -32,18 +32,24 @@ interface ScreenDriver {
     suspend fun currentPackage(): String?
     suspend fun screenSize(): Pair<Int, Int>
     suspend fun tapAt(x: Int, y: Int): Boolean
-    suspend fun longPressAt(x: Int, y: Int): Boolean
-    suspend fun swipe(direction: String): Boolean
-    suspend fun back(): Boolean
-    suspend fun launch(packageName: String): Boolean
-    suspend fun pause(ms: Long)
-    /** Presses Enter/Search: IME action on the focused field, then a search/go button, then a tap near the keyboard's action key. */
-    suspend fun submit(): Boolean = false
-    suspend fun openUrl(url: String, packageName: String? = null): Boolean = false
-    suspend fun webSearch(query: String, packageName: String? = null): Boolean = false
-    /** Screenshot + OCR lookup of visible text; returns its centre in screen pixels, or null. */
-    suspend fun ocrFind(label: String): Pair<Int, Int>? = null
-}
+        suspend fun longPressAt(x: Int, y: Int): Boolean
+        suspend fun holdAt(x: Int, y: Int, durationMs: Long = 700): Boolean = longPressAt(x, y)
+        suspend fun swipe(direction: String): Boolean
+        suspend fun back(): Boolean
+        suspend fun launch(packageName: String): Boolean
+        suspend fun pause(ms: Long)
+        /** Returns a compact text snapshot of the current UI hierarchy for AI inspection. */
+        suspend fun snapshot(): String = root()?.walk()?.take(80)?.mapNotNull { n ->
+            val label = n.text?.takeIf { it.isNotBlank() } ?: n.contentDesc?.takeIf { it.isNotBlank() } ?: n.viewId?.substringAfter(":id/")
+            label?.let { "[${if (n.editable) "input" else "node"}] $it (${n.bounds.cx},${n.bounds.cy})" }
+        }?.joinToString("\n")?.take(2500).orEmpty()
+        /** Presses Enter/Search: IME action on the focused field, then a search/go button, then a tap near the keyboard's action key. */
+        suspend fun submit(): Boolean = false
+        suspend fun openUrl(url: String, packageName: String? = null): Boolean = false
+        suspend fun webSearch(query: String, packageName: String? = null): Boolean = false
+        /** Screenshot + OCR lookup of visible text; returns its centre in screen pixels, or null. */
+        suspend fun ocrFind(label: String): Pair<Int, Int>? = null
+    }
 
 fun UiNode.walk(): Sequence<UiNode> = sequence { yield(this@walk); for (c in children) yieldAll(c.walk()) }
 
@@ -85,12 +91,17 @@ fun describeStep(s: Step): String = when (s.type) {
     StepType.LAUNCH -> "Launch ${s.value}"
     StepType.TAP -> "Tap ${s.target?.describe()}"
     StepType.LONG_PRESS -> "Long-press ${s.target?.describe()}"
+    StepType.HOLD -> "Hold ${s.target?.describe()} (${s.holdMs} ms)"
     // never echo text into the log: it may be a secret
     StepType.SET_TEXT -> "Type text into ${s.target?.describe()} (${s.value?.length ?: 0} chars)"
     StepType.SCROLL -> "Scroll ${s.value}"
     StepType.SWIPE -> "Swipe ${s.value}"
     StepType.BACK -> "Press Back"
     StepType.WAIT -> "Wait ${s.value} ms"
+    StepType.WAIT_UNTIL -> "Wait until \"${s.value}\""
+    StepType.IF_PRESENT -> "If present \"${s.value}\""
+    StepType.ON_ERROR -> "On error -> ${s.value}"
+    StepType.AI_STEP -> "AI step: \"${s.value}\""
     StepType.SUBMIT -> "Press Enter / Search"
     StepType.OPEN_URL -> "Open ${s.value}"
     StepType.WEB_SEARCH -> "Search the web for \"${s.value}\""

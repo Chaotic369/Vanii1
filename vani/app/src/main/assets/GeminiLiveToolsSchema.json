@@ -35,20 +35,55 @@
     }
   },
   {
-    "name": "press_key",
-    "description": "Dispatches system navigation or keyboard key events.",
-    "parameters": {
-      "type": "OBJECT",
-      "properties": {
-        "key": {
-          "type": "STRING",
-          "enum": ["ENTER", "SEARCH", "BACK", "HOME", "RECENTS"],
-          "description": "The key or system global action to execute"
-        }
-      },
-      "required": ["key"]
-    }
-  },
+      "name": "press_key",
+      "description": "Dispatches system navigation or keyboard key events.",
+      "parameters": {
+        "type": "OBJECT",
+        "properties": {
+          "key": {
+            "type": "STRING",
+            "enum": ["ENTER", "SEARCH", "BACK", "HOME", "RECENTS"],
+            "description": "The key or system global action to execute"
+          }
+        },
+        "required": ["key"]
+      }
+    },
+    {
+      "name": "hold_element",
+      "description": "Long-presses an element or screen position for a specified duration.",
+      "parameters": {
+        "type": "OBJECT",
+        "properties": {
+          "query": { "type": "STRING", "description": "Visible text or description of the UI element to hold." },
+          "durationMs": { "type": "INTEGER", "description": "Hold duration in milliseconds (default 700)" }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "wait_until",
+      "description": "Waits until text appears or disappears on screen, or until timeout.",
+      "parameters": {
+        "type": "OBJECT",
+        "properties": {
+          "condition": { "type": "STRING", "description": "Text to wait for or 'settled' to wait for UI to stabilize" },
+          "timeoutMs": { "type": "INTEGER", "description": "Maximum wait time in milliseconds" }
+        },
+        "required": ["condition"]
+      }
+    },
+    {
+      "name": "ai_step",
+      "description": "Delegates a flexible sub-goal to live AI inspection and screen actions.",
+      "parameters": {
+        "type": "OBJECT",
+        "properties": {
+          "goal": { "type": "STRING", "description": "Sub-goal for live AI execution, e.g. 'dismiss any popup'" }
+        },
+        "required": ["goal"]
+      }
+    },
   {
     "name": "scroll",
     "description": "Scrolls the currently visible screen content up or down using node action or touch swipe.",

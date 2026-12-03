@@ -112,15 +112,28 @@ class Controller(private val ctx: Context, private val repo: Repo, private val s
                 set { it.copy(running = false, status = "Failed", error = msg) }; onStatus?.invoke(null); return@launch
             }
             var failure: String? = null
-            try {
-                failure = StepExecutor(svc.driver()).run(steps, inputs) { ev ->
-                    when (ev) {
-                        is StepEvent.Started -> mark(ev.index, '>')
-                        is StepEvent.Done -> mark(ev.index, 'v')
-                        is StepEvent.Failed -> mark(ev.index, 'x')
-                        StepEvent.Finished -> {}
-                    }
-                }
+                        try {
+                            val aiStepRunner: (suspend (String, String) -> Boolean) = { goal, screenSnap ->
+                                val plan = gemini.plan(
+                                    command = "Live sub-goal: $goal",
+                                    apps = withContext(Dispatchers.IO) { repo.installedApps().map { AppDef(it.packageName, it.label) } },
+                                    model = settings.prefs.first().geminiModel,
+                                    screenContext = screenSnap
+                                )
+                                val installedSet = withContext(Dispatchers.IO) { repo.installedApps().map { it.packageName }.toSet() }
+                                when (val res = PlanValidator.validate(plan, installedSet)) {
+                                    is PlanResult.Ok -> StepExecutor(svc.driver(), aiStepRunner = null).run(res.steps, inputs) == null
+                                    is PlanResult.Invalid -> false
+                                }
+                            }
+                            failure = StepExecutor(svc.driver(), aiStepRunner = aiStepRunner).run(steps, inputs) { ev ->
+                                when (ev) {
+                                    is StepEvent.Started -> mark(ev.index, '>')
+                                    is StepEvent.Done -> mark(ev.index, 'v')
+                                    is StepEvent.Failed -> mark(ev.index, 'x')
+                                    StepEvent.Finished -> {}
+                                }
+                            }
             } catch (e: CancellationException) {
                 failure = "Stopped by you"
                 withContext(NonCancellable) { repo.log(title, false, failure!!) }

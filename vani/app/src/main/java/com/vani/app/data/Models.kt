@@ -3,8 +3,9 @@ package com.vani.app.data
 import kotlinx.serialization.Serializable
 
 enum class StepType(val label: String) {
-    LAUNCH("Launch app"), TAP("Tap"), LONG_PRESS("Long-press"), SET_TEXT("Set text"),
-    SCROLL("Scroll"), SWIPE("Swipe"), BACK("Back"), WAIT("Wait"),
+    LAUNCH("Launch app"), TAP("Tap"), LONG_PRESS("Long-press"), HOLD("Hold"), SET_TEXT("Set text"),
+    SCROLL("Scroll"), SWIPE("Swipe"), BACK("Back"), WAIT("Wait"), WAIT_UNTIL("Wait until"),
+    IF_PRESENT("If present"), ON_ERROR("On error"), AI_STEP("AI step"),
     SUBMIT("Enter / Search"), OPEN_URL("Open URL"), WEB_SEARCH("Web search")
 }
 
@@ -68,4 +69,7 @@ data class PlanStep(
     val contentDesc: String? = null,
     val viewId: String? = null,
     val value: String? = null,
+    val holdMs: Long? = null,
+    val timeoutMs: Long? = null,
+    val elseAction: String? = null,
 )

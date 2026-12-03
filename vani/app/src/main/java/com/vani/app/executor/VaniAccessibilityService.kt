@@ -82,7 +82,8 @@ class VaniAccessibilityService : AccessibilityService() {
         override suspend fun currentPackage(): String? = rootInActiveWindow?.packageName?.toString()
         override suspend fun screenSize(): Pair<Int, Int> = resources.displayMetrics.let { it.widthPixels to it.heightPixels }
         override suspend fun tapAt(x: Int, y: Int) = gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, 60)
-        override suspend fun longPressAt(x: Int, y: Int) = gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, 700)
+                override suspend fun longPressAt(x: Int, y: Int) = gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, 700)
+                override suspend fun holdAt(x: Int, y: Int, durationMs: Long) = gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, durationMs.coerceIn(200, 10_000))
         override suspend fun swipe(direction: String): Boolean {
             val (w, h) = screenSize(); val p = Path()
             when (direction) {

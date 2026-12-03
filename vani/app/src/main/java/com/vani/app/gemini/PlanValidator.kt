@@ -29,21 +29,39 @@ object PlanValidator {
                     else if (pkg !in installed) errors += "Step $n: $pkg is not an app Vani knows about."
                     Step(type, value = pkg)
                 }
-                StepType.TAP, StepType.LONG_PRESS -> { if (!hasTarget) errors += "Step $n: ${type.name} needs a target."; Step(type, target) }
-                StepType.SET_TEXT -> {
-                    if (p.value == null) errors += "Step $n: SET_TEXT needs value."
-                    Step(type, target, p.value)
-                }
-                StepType.SCROLL, StepType.SWIPE -> {
-                                    val d = p.value?.lowercase()?.replace(Regex("[^a-z]"), "")
-                                    if (d !in dirs) errors += "Step $n: direction must be up, down, left or right."
-                                    Step(type, value = d)
+                StepType.TAP, StepType.LONG_PRESS -> { if (!hasTarget) errors += "Step $n: ${type.name} needs a target."; Step(type, target, timeoutMs = p.timeoutMs ?: 5000) }
+                                StepType.HOLD -> { if (!hasTarget) errors += "Step $n: HOLD needs a target."; Step(type, target, holdMs = (p.holdMs ?: 700).coerceIn(200, 10_000), timeoutMs = p.timeoutMs ?: 5000) }
+                                StepType.SET_TEXT -> {
+                                    if (p.value == null) errors += "Step $n: SET_TEXT needs value."
+                                    Step(type, target, p.value, timeoutMs = p.timeoutMs ?: 5000)
                                 }
-                StepType.BACK -> Step(type)
-                StepType.SUBMIT -> Step(type)
-                StepType.OPEN_URL -> { if (p.value.isNullOrBlank()) errors += "Step $n: OPEN_URL needs value (the address)."; Step(type, value = p.value) }
-                StepType.WEB_SEARCH -> { if (p.value.isNullOrBlank()) errors += "Step $n: WEB_SEARCH needs value (the query)."; Step(type, value = p.value) }
-                StepType.WAIT -> { if (p.value?.toLongOrNull()?.let { it in 0..60_000 } != true) errors += "Step $n: WAIT needs 0-60000 ms."; Step(type, value = p.value) }
+                                StepType.SCROLL, StepType.SWIPE -> {
+                                                    val d = p.value?.lowercase()?.replace(Regex("[^a-z]"), "")
+                                                    if (d !in dirs) errors += "Step $n: direction must be up, down, left or right."
+                                                    Step(type, value = d)
+                                                }
+                                StepType.BACK -> Step(type)
+                                StepType.SUBMIT -> Step(type)
+                                StepType.OPEN_URL -> { if (p.value.isNullOrBlank()) errors += "Step $n: OPEN_URL needs value (the address)."; Step(type, value = p.value) }
+                                StepType.WEB_SEARCH -> { if (p.value.isNullOrBlank()) errors += "Step $n: WEB_SEARCH needs value (the query)."; Step(type, value = p.value) }
+                                StepType.WAIT -> { if (p.value?.toLongOrNull()?.let { it in 0..60_000 } != true) errors += "Step $n: WAIT needs 0-60000 ms."; Step(type, value = p.value) }
+                                StepType.WAIT_UNTIL -> {
+                                    if (p.value.isNullOrBlank()) errors += "Step $n: WAIT_UNTIL needs a condition or text."
+                                    Step(type, value = p.value, timeoutMs = (p.timeoutMs ?: 8000).coerceIn(500, 30_000))
+                                }
+                                StepType.IF_PRESENT -> {
+                                    if (p.value.isNullOrBlank()) errors += "Step $n: IF_PRESENT needs text or condition to check."
+                                    Step(type, value = p.value, elseAction = p.elseAction)
+                                }
+                                StepType.ON_ERROR -> {
+                                    val mode = p.value?.trim()?.lowercase()
+                                    if (mode !in setOf("abort", "continue", "skip_next")) errors += "Step $n: ON_ERROR value must be abort, continue, or skip_next."
+                                    Step(type, value = mode)
+                                }
+                                StepType.AI_STEP -> {
+                                    if (p.value.isNullOrBlank()) errors += "Step $n: AI_STEP needs a goal."
+                                    Step(type, value = p.value)
+                                }
             }
         }
         return if (errors.isEmpty()) PlanResult.Ok(steps) else PlanResult.Invalid(errors)
