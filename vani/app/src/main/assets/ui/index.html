@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vani</title>
+<!-- Vani UI. Edit freely: CSS at the top, markup in the middle, logic at the bottom. Everything native goes through native(method,args). -->
+<style>
+
+:root{--bg:#050505;--sf:#101010;--card:rgba(255,255,255,.06);--on:#ececec;--on2:rgba(200,200,200,.62);--pr:#b3202b;--red:#ec3b46;--amb:#ffb020;--grn:#3ddc84;--line:rgba(255,255,255,.09);--shell:#08060c}
+:root[data-theme=light]{--bg:#f6f3f4;--sf:#fff;--card:#fff;--on:#1a1416;--on2:#6b6165;--red:#c4161f;--line:rgba(0,0,0,.1);--shell:#e8e4e6}
+/* animations off: delete the next line to restore them */
+
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+svg.i{width:20px;height:20px;flex:none;vertical-align:middle}
+i[data-ic]{font-style:normal;display:inline-flex;align-items:center}
+#orb svg.i{width:56px;height:56px}
+nav b svg.i{width:22px;height:22px}
+.chip svg.i,.btn svg.i,#bub svg.i{width:14px;height:14px}
+.card button.row svg.i{color:var(--red)}
+html,body{height:100%}
+body{font:400 14px/20px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--shell);color:var(--on);display:flex;align-items:center;justify-content:center}
+button,input{font:inherit;color:inherit;border:0;background:none;outline:none}button{cursor:pointer}
+#ph{position:relative;width:392px;max-width:100%;height:min(820px,100%);background:var(--bg);border-radius:40px;overflow:hidden;box-shadow:0 0 0 8px #1a1628;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+@media(max-width:430px){#ph{border-radius:0;box-shadow:none;height:100%}}
+#st{height:30px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:500}
+main{flex:1;overflow:hidden;position:relative}
+.scr{position:absolute;inset:0;display:none;flex-direction:column}.scr.on{display:flex}
+.bar{padding:6px 18px 10px}.bar h1{font-size:24px;line-height:30px;font-weight:600}.bar p{color:var(--on2);font-size:13px}
+.body{flex:1;overflow:auto;padding:0 16px 20px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:10px}.sp{flex:1}
+.mut{color:var(--on2);font-size:12px}.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;white-space:nowrap}
+.chip.p{background:var(--pr);border-color:var(--pr);color:#fff}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.btn{background:var(--pr);color:#fff;border-radius:999px;padding:11px 18px;font-weight:600}
+.btn.g{background:var(--card);color:var(--on)}
+h3{font-size:15px;font-weight:600}
+nav{height:64px;flex:none;display:flex;background:var(--sf);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:content-box}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--on2)}
+nav button.on{color:var(--red)}nav b{font-size:20px;line-height:22px;font-weight:400}
+/* orb */
+.orbw{display:grid;place-items:center;padding:14px 0 4px}
+#orb{width:132px;height:132px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff6f78,var(--pr) 60%,#5a0f15);display:grid;place-items:center;font-size:44px;box-shadow:0 0 0 0 rgba(236,59,70,.5)}
+#orb.live{animation:pulse 1.2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 34px rgba(236,59,70,0)}100%{box-shadow:0 0 0 0 rgba(236,59,70,0)}}
+.wave{display:flex;gap:3px;align-items:center;height:28px;justify-content:center}
+.wave i{width:4px;background:var(--red);border-radius:2px;height:6px;animation:w .6s infinite alternate}
+.wave i:nth-child(2n){animation-delay:.2s}.wave i:nth-child(3n){animation-delay:.35s}
+@keyframes w{to{height:26px}}
+.stp{display:flex;gap:10px;align-items:flex-start}
+.dot{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;background:var(--line)}
+.dot.ok{background:none;color:var(--grn)}.dot.ok svg.i{width:20px;height:20px;stroke-width:3}.dot.run{background:var(--amb);color:#000}
+/* chat */
+#msgs{flex:1;overflow:auto;padding:0 16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:86%;padding:10px 13px;border-radius:16px;white-space:pre-wrap}
+.m.u{align-self:flex-end;background:var(--pr);color:#fff;border-bottom-right-radius:4px}
+.m.a{align-self:flex-start;background:var(--card);border-bottom-left-radius:4px}
+pre{background:rgba(0,0,0,.35);color:#e8e8e8;border-radius:10px;padding:10px;overflow:auto;font-size:11px;line-height:16px;margin-top:6px}
+.inp{display:flex;gap:8px;padding:8px 12px;align-items:center}
+.inp input{flex:1;background:var(--card);border-radius:999px;padding:11px 16px}
+.f{background:var(--card);border-radius:10px;padding:11px 12px;width:100%}
+.sw{width:42px;height:24px;border-radius:12px;background:var(--line);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s}
+.sw.on{background:var(--pr)}.sw.on::after{left:21px}
+.ap{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:18px;background:var(--line)}
+/* mock app + overlay */
+#rec{position:absolute;inset:0;background:var(--bg);z-index:5;display:none;flex-direction:column}
+#rec.on{display:flex}
+#mock{flex:1;margin:0 16px;border-radius:16px;background:#1b2a24;position:relative;overflow:hidden;border:1px solid var(--line)}
+#mock .t{position:absolute;left:0;right:0;top:0;height:46px;background:#0f6a56;color:#fff;display:flex;align-items:center;padding:0 14px;font-weight:600}
+.cell{position:absolute;left:12px;right:12px;height:44px;background:rgba(255,255,255,.08);border-radius:10px;display:flex;align-items:center;padding:0 12px;color:#dfe}
+.tap{position:absolute;width:30px;height:30px;margin:-15px;border-radius:50%;background:rgba(236,59,70,.55);border:2px solid #fff;display:grid;place-items:center;font-size:11px;color:#fff;font-weight:700}
+#bub{position:absolute;right:26px;top:70px;z-index:6;background:var(--red);color:#fff;border-radius:999px;padding:8px 14px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.4);display:flex;gap:8px;align-items:center}
+#mod{position:absolute;inset:0;z-index:9;background:rgba(0,0,0,.6);display:none;align-items:flex-end}
+#mod.on{display:flex}#mod .card{width:100%;border-radius:22px 22px 0 0;background:var(--sf);padding:18px;gap:12px}
+#toast{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);background:#222;color:#fff;border-radius:999px;padding:8px 16px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:20;white-space:nowrap}
+#toast.on{opacity:1}
+#pick{position:absolute;inset:0;z-index:9;background:rgba(0,0,0,.6);display:none;align-items:flex-end}
+#pick.on{display:flex}
+#pick .sh{width:100%;height:80%;background:var(--sf);border-radius:22px 22px 0 0;padding:16px;display:flex;flex-direction:column;gap:10px}
+#plist{flex:1;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.pi{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;text-align:left;width:100%}
+.pi:active{background:var(--card)}
+.chip{border:0}
+nav{border-top:0}
+.ap{background:none}
+.mr{border-bottom:0}
+#mock{border:0}
+.tap{border:0}
+*:focus,*:focus-visible{outline:none}
+.chip,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.chip.sp{justify-content:flex-start}
+.btn.d{background:var(--card);color:var(--red);width:100%}
+#mock>.cell{display:none}
+#pad{position:absolute;inset:46px 0 54px;overflow:auto;display:flex;flex-direction:column}
+.mr{flex:none;display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.07);color:#dfe}
+.mr i{width:32px;height:32px;border-radius:50%;background:#2c4a40;display:grid;place-items:center;font-style:normal;font-weight:700}
+#mkbar{position:absolute;left:0;right:0;bottom:0;height:54px;background:#12201b;display:flex;align-items:center;gap:8px;padding:0 10px}
+#mkin{flex:1;min-width:0;background:rgba(255,255,255,.1);border-radius:999px;padding:9px 14px;color:#fff}
+#mksend{background:#0f6a56;color:#fff;border-radius:50%;width:38px;height:38px;display:grid;place-items:center}
+#mkback{display:inline-flex;padding:6px 10px 6px 0;cursor:pointer}
+.rv{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:8px 10px}
+/* geometric orb + interactive grid background */
+#orb{position:relative;width:150px;height:150px;background:transparent;box-shadow:none;color:var(--red)}
+#orb .geo{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--red);stroke-width:.6;opacity:.65;pointer-events:none}
+#orb i{position:relative;width:62px;height:62px;border-radius:50%;background:var(--bg);justify-content:center;box-shadow:0 0 0 1px var(--red)}
+#orb i svg.i{width:30px;height:30px}
+#orb:active .geo,#orb.live .geo{opacity:1;stroke-width:.9;filter:drop-shadow(0 0 5px var(--red))}
+#bgfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#st,main,nav{position:relative;z-index:1}
+/* chat refresh */
+#chat .bar{position:relative}
+#cclr{position:absolute;right:16px;top:14px}
+#msgs{gap:14px;padding:6px 14px 12px;scroll-behavior:smooth!important}
+#msgs .m{max-width:84%;padding:11px 14px;border-radius:20px;line-height:21px;flex:none;overflow-wrap:anywhere}
+#msgs .m::after{content:attr(data-time);display:block;font-size:10px;line-height:12px;margin-top:5px;opacity:.55;text-align:right}
+#msgs .m.u{background:linear-gradient(135deg,#d62f3b,var(--pr));border-bottom-right-radius:6px}
+#msgs .m.a{background:var(--sf);box-shadow:inset 0 0 0 1px var(--line);border-bottom-left-radius:6px}
+#msgs .m.a::before{content:"VANI";display:block;font-size:10px;font-weight:700;letter-spacing:1px;color:var(--red);margin-bottom:3px}
+#msgs pre{max-height:180px;white-space:pre}
+#msgs .m:has(pre){max-width:96%;width:96%}
+.typing{display:inline-flex;gap:5px;padding:5px 2px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--red)}
+#msgs .typing i{animation:blink 1.4s ease-in-out infinite!important}
+#msgs .typing i:nth-child(2){animation-delay:.2s!important}
+#msgs .typing i:nth-child(3){animation-delay:.4s!important}
+@keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
+#chat>.chips{flex-wrap:nowrap;overflow-x:auto;flex:none;scrollbar-width:none}
+#chat>.chips .chip{flex:none;background:var(--sf);box-shadow:inset 0 0 0 1px var(--line);padding:8px 14px}
+#chat .inp{margin:4px 12px 10px;padding:5px;background:var(--sf);border-radius:999px;box-shadow:inset 0 0 0 1px var(--line)}
+#chat .inp:focus-within{box-shadow:inset 0 0 0 1px var(--red)}
+#chat .inp input{background:transparent;min-width:0;padding:9px 12px}
+#chat .inp .btn{width:42px;height:42px;padding:0;flex:none}
+#chat .inp .btn svg.i{width:18px;height:18px}
+#ci:placeholder-shown+.btn{opacity:.4}
+@media(prefers-reduced-motion:reduce){#msgs{scroll-behavior:auto!important}#msgs .typing i{animation:none!important}}
+/* settings, dropdown and no outlines */
+*,*:focus,*:focus-visible{outline:none!important}
+#ph{box-shadow:0 18px 50px rgba(0,0,0,.45)}
+#orb .geo circle{display:none}
+#orb i{box-shadow:none;background:var(--sf)}
+#msgs .m.a,#chat>.chips .chip,#chat .inp,#chat .inp:focus-within{box-shadow:none}
+#chat .inp:focus-within{background:color-mix(in srgb,var(--sf) 85%,var(--red))}
+button:focus-visible,input:focus-visible{filter:brightness(1.35)}
+#set .body{gap:10px}
+#set .card{background:var(--sf);border-radius:20px;padding:0;gap:0;flex:none}
+.acch{display:flex;align-items:center;gap:12px;width:100%;padding:14px;text-align:left}
+.acci{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(236,59,70,.14);color:var(--red)}
+.acch b{flex:1;font-size:15px;font-weight:600}
+.accc{display:inline-flex;color:var(--on2)}
+.acc.open .accc{transform:rotate(180deg)}
+.accb{display:none;flex-direction:column;gap:10px;padding:0 14px 16px}
+.acc.open .accb{display:flex}
+#set .accb>.row{min-height:34px}
+#set .f,#set .chip:not(.p){background:rgba(127,127,127,.13)}
+#set .f{border-radius:14px}
+#set .sw{width:48px;height:28px;border-radius:14px;background:rgba(127,127,127,.3)}
+#set .sw::after{width:22px;height:22px}
+#set .sw.on{background:var(--pr)}
+#set .sw.on::after{left:23px}
+#set input[type=range]{appearance:none;-webkit-appearance:none;height:6px;border-radius:3px;background:rgba(127,127,127,.25);margin:8px 0}
+#set input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--red)}
+#set input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--red)}
+#mdl{display:none}
+.dd{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border-radius:14px;background:rgba(127,127,127,.13);text-align:left}
+.dd span{flex:1;font-weight:600}
+.dd[aria-expanded=true] svg{transform:rotate(180deg)}
+.ddl{display:none;flex-direction:column;gap:4px;padding:6px;border-radius:16px;background:rgba(127,127,127,.09)}
+.ddl.on{display:flex}.ddl.on+.mut{display:none}
+.ddo{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;text-align:left}
+.ddo span{flex:1}.ddo small{display:block;font-size:11px;line-height:15px;color:var(--on2)}
+.ddo svg{color:var(--red);visibility:hidden}
+.ddo[aria-selected=true]{background:rgba(236,59,70,.14)}
+.ddo[aria-selected=true] svg{visibility:visible}
+/* layout fixes */
+*{scrollbar-width:none}
+*::-webkit-scrollbar{display:none}
+.body,#msgs,#plist,#pad,#rv{overflow-x:hidden;overscroll-behavior:contain}
+.body>*{flex-shrink:0;min-width:0;max-width:100%}
+.sp,.f,.inp input{min-width:0}
+.ap,.card .row>.chip:not(.sp),.pi>.chip,.card .row>span:last-child:not(.sp):not(.mut){flex:none}
+#apps{padding-top:4px;gap:10px}
+#apps .card,#home .card{background:var(--sf)}
+#apps h3,#apps .mono,#plist .sp b,#plist .mono{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#plist .sp br{display:none}
+#apps .chip{max-width:100%}
+#apps .chip.sp{display:block;overflow:hidden;text-overflow:ellipsis}
+#apps .card>.row:first-child{gap:8px}
+#st svg.i{width:14px;height:14px}
+#toast{white-space:normal;width:max-content;max-width:90%;text-align:center}
+@media(max-width:430px){body{display:block}#ph{width:100%;max-width:none;height:100%}}
+#apps .mono,#plist .mono{white-space:normal;overflow-wrap:anywhere;line-height:16px}
+/* permissions list */
+.pmh{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--red);margin-top:6px}
+.pm{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(127,127,127,.09)}
+.pm>div{flex:1;min-width:0}.pm b{display:block;font-weight:600}
+.pm small{display:block;font-size:11px;line-height:15px;color:var(--on2);overflow-wrap:anywhere}
+.pm .chip{flex:none}
+#set .pm .chip.ok{background:rgba(61,220,132,.16);color:var(--grn)}
+/* apps and actions refresh */
+#aq{width:100%;margin-top:10px;padding:12px 16px;border-radius:16px;background:var(--sf)}
+#apps .card.app{padding:0;gap:0;border-radius:20px;overflow:hidden}
+#apps .app>.row:first-child{padding:14px;gap:12px}
+#apps .app .ap{width:46px;height:46px;border-radius:15px;color:hsl(var(--h) 75% 62%);background:hsl(var(--h) 70% 55% / .16)}
+#apps .app .ap svg.i{width:22px;height:22px}
+#apps .app>.row:first-child>.chip{min-width:30px;padding:5px 9px;font-weight:700;background:rgba(127,127,127,.14)}
+#apps .app>.row:first-child>span:last-child{color:var(--on2)}
+#apps .app>div:nth-child(2){padding:0 14px 14px;gap:10px!important}
+#apps .app.open>.row:first-child{background:linear-gradient(135deg,hsl(var(--h) 70% 55% / .13),transparent 70%)}
+#apps .albl{display:block;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--red);margin-top:4px}
+#apps .app .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+#apps .app .chips .chip{justify-content:flex-start;text-align:left;white-space:normal;line-height:16px;gap:9px;padding:12px;min-height:46px;border-radius:14px;background:rgba(127,127,127,.12)}
+#apps .app .chips .chip svg.i{color:hsl(var(--h) 75% 62%);width:12px;height:12px}
+#apps .app .chip:active,#apps .app .btn:active{filter:brightness(1.4)}
+#apps .app .row>.chip.sp{padding:11px 14px;border-radius:14px;background:rgba(127,127,127,.12)}
+#apps .app .row>.chip.sp+.chip{width:40px;height:40px;padding:0;border-radius:14px;background:rgba(127,127,127,.12)}
+#apps .app .f{border-radius:14px;background:rgba(127,127,127,.12)}
+#apps .app .btn{border-radius:14px}
+#apps .app .btn.g{background:rgba(127,127,127,.14)}
+#apps .app .btn.d{background:transparent;padding:6px;font-size:12px}
+/* define before run */
+#asheet{position:absolute;inset:0;z-index:8;background:rgba(0,0,0,.6);display:none;align-items:flex-end}
+#asheet.on{display:flex}
+#asheet .sh{width:100%;max-height:85%;overflow:hidden auto;background:var(--sf);border-radius:24px 24px 0 0;padding:18px;display:flex;flex-direction:column;gap:10px}
+#asheet .sh>*{flex:none}
+#asheet .f{background:rgba(127,127,127,.13);border-radius:14px;color:var(--on);border:0;font:inherit}
+#asheet textarea.f{min-height:110px;resize:vertical}
+#asheet ol{padding:10px 12px 10px 32px;border-radius:14px;background:rgba(127,127,127,.09);overflow-wrap:anywhere}
+#asheet .btn:disabled{opacity:.4}
+#apps .app .chips .chip.todo{opacity:.55}
+
+/* ===== in-app overrides (full screen, real data) ===== */
+html,body{height:100%;overflow:hidden}
+body{display:block;background:var(--bg)}
+#ph{position:fixed;inset:0;width:100%;max-width:none;height:100%;border-radius:0;box-shadow:none;padding-top:0;background:var(--bg)}
+#st{display:none}
+#banner{display:none;background:var(--amb);color:#000;font-size:12px;padding:6px 14px;text-align:center}
+.bad{color:var(--red)}.ok{color:var(--grn)}.amb{color:var(--amb)}
+.sheet{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.6);display:none;align-items:flex-end}
+.sheet.on{display:flex}
+.sheet .sh{width:100%;max-height:90%;overflow:auto;background:var(--sf);border-radius:24px 24px 0 0;padding:18px;display:flex;flex-direction:column;gap:10px}
+.sheet .sh>*{flex:none;min-width:0}
+.sheet h3{overflow-wrap:anywhere}
+select.f,textarea.f{color:var(--on);font:inherit;background:rgba(127,127,127,.13);border:0;border-radius:14px;padding:11px 12px;width:100%}
+.f{background:rgba(127,127,127,.13);border-radius:14px;color:var(--on)}
+.stepc{background:rgba(127,127,127,.1);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.stepc .chip,.row .chip{background:rgba(127,127,127,.14)}
+.stepc .sdesc{color:var(--on2);font-size:12px;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn:disabled{opacity:.4}
+.btn.g{background:rgba(127,127,127,.14)}
+.appic{width:46px;height:46px;border-radius:15px;overflow:hidden;display:grid;place-items:center;background:rgba(127,127,127,.14);flex:none}
+.appic img{width:100%;height:100%}
+.appic svg.i{width:22px;height:22px;color:var(--red)}
+.acard{padding:0;gap:0;border-radius:20px;background:var(--sf);overflow:hidden;flex:none}
+.ahead{display:flex;align-items:center;gap:12px;padding:14px;width:100%;text-align:left}
+.ahead .sp{min-width:0}.ahead b{display:block;font-weight:600;font-size:15px}
+.ahead .mono{display:block;color:var(--on2);overflow-wrap:anywhere;line-height:16px}
+.ahead .cnt{min-width:30px;font-weight:700;background:rgba(127,127,127,.14);flex:none}
+.ahead .chev{display:inline-flex;color:var(--on2);flex:none}
+.acard.open .chev{transform:rotate(180deg)}
+.abody{display:flex;flex-direction:column;gap:10px;padding:0 14px 14px}
+.albl{display:block;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--red);margin-top:4px}
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.agrid .chip{justify-content:flex-start;text-align:left;white-space:normal;line-height:16px;gap:9px;padding:12px;min-height:46px;border-radius:14px;background:rgba(127,127,127,.12)}
+.agrid .chip svg.i{color:var(--red);width:14px;height:14px}
+.agrid .chip small{display:block;color:var(--on2);font-size:11px}
+.ctrow{display:flex;align-items:center;gap:8px;padding:6px 0}
+.ctrow>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.ctres{display:flex;flex-direction:column;gap:2px}
+.ctres button{display:flex;text-align:left;gap:8px;padding:8px;border-radius:12px;width:100%;align-items:center}
+.ctres button:active{background:rgba(127,127,127,.14)}
+#aq{width:calc(100% - 32px);margin:0 16px 4px;padding:12px 16px;border-radius:16px;background:var(--sf)}
+.dd{width:100%}
+.mrow{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
+.mrow>div{min-width:0;flex:1;overflow-wrap:anywhere}
+.pcard{border-left:0}
+.hist .row{align-items:flex-start;padding:4px 0}
+.hist .row>div{min-width:0;flex:1;overflow-wrap:anywhere}
+.propc{background:var(--sf);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:6px;align-self:flex-start;max-width:96%}
+.propc ol{padding-left:20px;font-size:12px;overflow-wrap:anywhere}
+#msgs .m.err{color:var(--red)}
+.acc .accb .mut{overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(127,127,127,.18)}
+@media(prefers-reduced-motion:reduce){.typing i{animation:none!important}}
+
+.typing i{animation:blink 1.4s ease-in-out infinite}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+
+</style></head><body>
+<div id="ph">
+ <div id="banner">Browser preview · sample data. The real app talks to your phone.</div>
+ <main>
+  <section class="scr on" id="home">
+   <div class="bar"><h1>Vani</h1><p>Say “Vani”, or use a trigger below</p></div>
+   <div class="body">
+    <div class="orbw"><button id="orb" data-a="mic" aria-label="Talk to Vani"><i data-ic="mic"></i></button></div>
+    <div class="wave" id="wv" style="visibility:hidden"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="mut" id="stat" style="text-align:center">Idle · tap the mic or use a trigger</div>
+    <div class="inp" style="padding:0"><input id="hi" placeholder="Or type a command…" enterkeyhint="go"><button class="btn" data-a="go">Go</button></div>
+    <div class="mut" id="trig"></div>
+    <div id="dyn" style="display:flex;flex-direction:column;gap:12px"></div>
+    <h3>Recent</h3><div id="hist" class="card hist mut">No runs yet.</div>
+   </div>
+  </section>
+  <section class="scr" id="acts">
+   <div class="bar"><h1>Apps &amp; Actions</h1><p>Tap an action to review it, or set one up</p></div>
+   <input id="aq" type="search" placeholder="Search app, package or action" data-in="aq">
+   <div class="body" id="apps" style="padding-top:10px"></div>
+   <div style="padding:8px 16px"><button class="btn" style="width:100%" data-a="pick"><i data-ic="plus"></i> Add app</button></div>
+  </section>
+  <section class="scr" id="chat">
+   <div class="bar" style="position:relative"><h1>Ask Vani AI</h1><p>Gemini proposes · you approve</p><button id="cclr" class="chip" data-a="chatClear"><i data-ic="trash"></i> Clear</button></div>
+   <div id="msgs" aria-live="polite"></div>
+   <div class="chips" style="padding:6px 16px">
+    <button class="chip" data-a="sug" data-t="Create an action for an app">Create an action</button>
+    <button class="chip" data-a="sug" data-t="Set silence to 2 seconds">Silence 2 s</button>
+    <button class="chip" data-a="sug" data-t="Which actions do I have?">My actions</button>
+    <button class="chip" data-a="sug" data-t="Switch model">Switch model</button>
+   </div>
+   <div class="inp"><input id="ci" placeholder="Tell AI what to create…" aria-label="Message Vani" enterkeyhint="send"><button class="btn" data-a="chatSend" aria-label="Send"><i data-ic="send"></i></button></div>
+  </section>
+  <section class="scr" id="set">
+   <div class="bar"><h1>Settings</h1><p>Wake, triggers &amp; permissions</p></div>
+   <div class="body" id="setb"></div>
+  </section>
+ </main>
+ <nav id="nv"><button class="on" data-t="home"><b data-ic="home"></b>Home</button><button data-t="acts"><b data-ic="grid"></b>Actions</button><button data-t="chat"><b data-ic="spark"></b>AI Chat</button><button data-t="set"><b data-ic="sliders"></b>Settings</button></nav>
+ <div class="sheet" id="sheet"><div class="sh" id="shb"></div></div>
+ <div id="toast"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HAS=!!window.VaniNative;
+document.documentElement.dataset.theme=(HAS?VaniNative.isDark():matchMedia('(prefers-color-scheme:dark)').matches)?'dark':'light';
+const IC={mic:'<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
+wave:'<path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 11v2"/>',
+vol:'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>',
+power:'<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>',
+chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+bug:'<path d="M8 2l1.9 1.9M16 2l-1.9 1.9M9 7.1V6a3 3 0 0 1 6 0v1.1"/><path d="M12 20a6 6 0 0 1-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3a6 6 0 0 1-6 6z"/><path d="M12 20v-9M6.5 13H2M22 13h-4.5M6 18l-3 2M18 18l3 2M6 8 3 6M18 8l3-2"/>',
+spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+send:'<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+rec:'<circle cx="12" cy="12" r="6" fill="currentColor"/>',
+stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
+play:'<path d="M7 4l13 8-13 8z" fill="currentColor"/>',
+check:'<path d="M20 6 9 17l-5-5"/>',
+box:'<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+camera:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6"/>'};
+IC.user='<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>';
+IC.x='<path d="M6 6l12 12M18 6 6 18"/>';
+IC.chev='<path d="M6 9l6 6 6-6"/>';
+IC.back='<path d="M15 5l-7 7 7 7"/>';
+
+Object.assign(IC,{edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',up:'<path d="M12 19V5M5 12l7-7 7 7"/>',down:'<path d="M12 5v14M5 12l7 7 7-7"/>',shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>',folder:'<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'});
+function ic(n){return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(IC[n]||IC.box)+'</svg>'}
+document.querySelectorAll('[data-ic]').forEach(e=>{e.innerHTML=ic(e.dataset.ic)});
+
+(function(){
+const pt=(r,a)=>(50+r*Math.cos(a*Math.PI/180)).toFixed(2)+','+(50+r*Math.sin(a*Math.PI/180)).toFixed(2);
+const ring=(r,a,k,o)=>'<path d="M'+Array.from({length:120},(_,i)=>pt(r+a*Math.sin(k*i*Math.PI/60+o),i*3)).join(' L')+'Z"/>';
+let g='<circle cx="50" cy="50" r="49"/>';
+for(let i=0;i<4;i++)g+=ring(39,7,5,i*Math.PI/2);
+for(let i=0;i<3;i++)g+=ring(28,4,4,i*Math.PI*2/3);
+for(let i=0;i<12;i++)g+='<path d="M'+pt(22,i*30)+' C'+pt(31,i*30+34)+' '+pt(40,i*30-4)+' '+pt(49,i*30+30)+'"/>';
+$('orb').insertAdjacentHTML('afterbegin','<svg class="geo" viewBox="0 0 100 100" aria-hidden="true">'+g+'</svg>');
+$('orb').setAttribute('aria-label','Talk to Vani');
+const ph=$('ph'),cv=document.createElement('canvas');cv.id='bgfx';cv.setAttribute('aria-hidden','true');ph.prepend(cv);
+const x=cv.getContext('2d'),G=28,still=(matchMedia('(prefers-reduced-motion:reduce)').matches||!!(window.VaniNative&&VaniNative.powerSave()));let W=0,H=0,T=null,waves=[],t=0,last=0,col='',spin=0,speed=1;const m={x:0,y:0,s:0};
+function color(){col=getComputedStyle(ph).getPropertyValue('--red').trim()}
+function size(){const d=window.devicePixelRatio||1;W=ph.clientWidth;H=ph.clientHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0);if(still)paint()}
+function warp(px,py){let X=px+Math.sin(py/62+px/150+t*.45)*11,Y=py+Math.sin(px/54+py/170+t*.35)*11,h=0;
+if(m.s>.01){const dx=m.x-px,dy=m.y-py,q=Math.max(0,1-Math.hypot(dx,dy)/130),k=q*q*(3-2*q)*m.s;X+=dx*k*.3;Y+=dy*k*.3;h=k}
+for(const w of waves){const dx=px-w.x,dy=py-w.y,r=Math.hypot(dx,dy)||1,q=Math.max(0,1-Math.abs(r-w.r)/70),k=q*q*(3-2*q)*w.a*Math.min(1,w.r/50);X+=dx/r*k*10;Y+=dy/r*k*10;h=Math.max(h,k)}return [X,Y,h]}
+function seg(L,k){const a=L[k-1],p=L[k],b=L[k+1];x.moveTo((a[0]+p[0])/2,(a[1]+p[1])/2);x.quadraticCurveTo(p[0],p[1],(p[0]+b[0])/2,(p[1]+b[1])/2)}
+function curve(L){x.globalAlpha=.08;x.beginPath();x.moveTo((L[0][0]+L[1][0])/2,(L[0][1]+L[1][1])/2);for(let k=1;k<L.length-1;k++){const p=L[k],b=L[k+1];x.quadraticCurveTo(p[0],p[1],(p[0]+b[0])/2,(p[1]+b[1])/2)}x.stroke();
+for(let k=1;k<L.length-1;k++)if(L[k][2]>.02){x.globalAlpha=L[k][2]*.45;x.beginPath();seg(L,k);x.stroke()}}
+function paint(){x.clearRect(0,0,W,H);x.lineWidth=.7;x.strokeStyle=col;
+const P=[];for(let j=0;j<=Math.ceil(H/G)+4;j++){P[j]=[];for(let i=0;i<=Math.ceil(W/G)+4;i++)P[j][i]=warp((i-2)*G,(j-2)*G)}
+P.forEach(curve);P[0].forEach((_,i)=>curve(P.map(row=>row[i])))}
+const paths=$('orb').querySelectorAll('.geo path');
+function turn(){paths.forEach((p,i)=>p.setAttribute('transform','rotate('+(spin*(i<4?4:i<7?-6:2)).toFixed(3)+' 50 50)'))}
+function frame(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;t+=dt;
+speed+=(($('orb').classList.contains('live')?3:1)-speed)*Math.min(1,dt*2);spin+=dt*speed;
+const e=Math.min(1,dt*4);if(T){m.x+=(T.x-m.x)*e;m.y+=(T.y-m.y)*e}m.s+=((T?1:0)-m.s)*e;
+waves.forEach(w=>{w.r+=dt*130;w.a*=Math.exp(-dt/1.4)});waves=waves.filter(w=>w.a>.03);
+paint();turn();requestAnimationFrame(frame)}
+function at(e){const r=ph.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+function aim(e){T=at(e);if(m.s<.05){m.x=T.x;m.y=T.y}}
+const off=()=>{T=null};
+ph.addEventListener('pointermove',e=>{if(!still)aim(e)});
+ph.addEventListener('pointerdown',e=>{if(still)return;aim(e);waves.push(Object.assign(at(e),{r:0,a:1}))});
+ph.addEventListener('pointerleave',off);ph.addEventListener('pointercancel',off);
+ph.addEventListener('pointerup',e=>{if(e.pointerType!='mouse')off()});
+window.addEventListener('resize',size);matchMedia('(prefers-color-scheme:light)').addEventListener('change',()=>{color();if(still)paint()});
+color();size();if(!still)requestAnimationFrame(frame);
+})();
+/* ---------- bridge ---------- */
+const waiting={};let nid=1;const EV={};
+window.__vani={res(id,ok,d){const w=waiting[id];delete waiting[id];if(w)ok?w.r(d):w.j(new Error(d))},ev(n,d){if(EV[n])EV[n](d)}};
+const MK={apps:[{packageName:'com.whatsapp',label:'WhatsApp',manual:false},{packageName:'com.spotify.music',label:'Spotify',manual:false}],actions:[{id:1,packageName:'com.whatsapp',name:'Message {contact}',steps:[{type:'LAUNCH',value:'com.whatsapp',timeoutMs:5000,retries:1},{type:'TAP',target:{text:'{contact}'},timeoutMs:5000,retries:1}],phrases:[]},{id:2,packageName:'com.whatsapp',name:'Delete chat',steps:[],phrases:[]}],aliases:[{alias:'mom',contactName:'Mother',number:'+91 98765 43210'}],runs:[{at:Date.now(),title:'Open Spotify',ok:true,detail:'Completed 1 steps'}]};
+function mock(m,a){
+  const r={boot:()=>({dark:true,flavorAll:true,version:'preview',prefs:{silenceSec:1.5,model:'gemini-3.5-flash-lite',wakeEnabled:false,wakeSensitivity:.6,volumeDoubleDown:true,volumeUpDown:false,floatingButton:false,confirmRisky:true,hasGeminiKey:false,hasPicoKey:false,hasWakeModel:false},data:{...MK},perms:[{id:'accessibility',title:'Accessibility service',why:'Performs taps.',group:'core',granted:true},{id:'mic',title:'Microphone',why:'Listen.',group:'core',granted:false},{id:'contacts',title:'Contacts',why:'Shortcuts.',group:'ondemand',granted:false}]}),
+   data:()=>({...MK,runs:MK.runs}),installed:()=>[{p:'com.android.chrome',label:'Chrome'},{p:'com.google.android.gm',label:'Gmail'}],icon:()=>'',uiInfo:()=>({source:'browser preview'}),
+   chat:()=>({text:'(preview mode — connect the phone app to use Gemini)',proposals:[]}),contacts:()=>({results:[{name:'Rahul',number:'+91 90000 00000'}]}),models:()=>[],perms:()=>[],prefs:()=>({})}[m];
+  return new Promise(res=>setTimeout(()=>res(r?r():null),50));
+}
+function native(m,a){
+  if(!HAS)return mock(m,a||{});
+  return new Promise((r,j)=>{const id=nid++;waiting[id]={r,j};try{VaniNative.call(id,m,JSON.stringify(a||{}))}catch(e){delete waiting[id];j(e)}});
+}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
+const fail=e=>toast(e&&e.message?e.message:String(e));
+
+/* ---------- state ---------- */
+const S={prefs:{},apps:[],actions:[],aliases:[],runs:[],perms:[],asst:{log:[]},models:[],chat:[],typing:false,open:new Set(),sec:new Set(['Gemini','Permissions']),q:'',rm:null,keyStatus:'Not connected',keyDraft:'',picoDraft:'',dd:false,pin:{},flavorAll:false,ver:'',ui:{}};
+const icons={};
+function appIcon(p){
+  if(!(p in icons)){icons[p]='';native('icon',{p}).then(u=>{icons[p]=u;document.querySelectorAll('[data-icon]').forEach(el=>{if(el.dataset.icon===p&&u)el.innerHTML='<img alt="" src="'+u+'">'})}).catch(()=>{})}
+  return '<span class="appic" data-icon="'+esc(p)+'">'+(icons[p]?'<img alt="" src="'+icons[p]+'">':ic('box'))+'</span>';
+}
+function setData(d){S.apps=d.apps||[];S.actions=d.actions||[];S.aliases=d.aliases||[];S.runs=d.runs||[]}
+async function reload(){try{setData(await native('data'));renderApps();renderHome()}catch(e){fail(e)}}
+
+/* ---------- step helpers ---------- */
+const VAR=/\{([A-Za-z_][A-Za-z0-9_ ]{0,30})\}/g;
+function varsOf(steps){const o=[];steps.forEach(s=>[s.value,s.target&&s.target.text,s.target&&s.target.contentDesc].forEach(t=>{if(t)for(const m of t.matchAll(VAR)){const v=m[1].trim();if(!o.includes(v))o.push(v)}}));return o}
+function tdesc(t){if(!t)return 'screen';const o=[];if(t.viewId)o.push('id='+t.viewId);if(t.text)o.push('text="'+t.text+'"');if(t.contentDesc)o.push('desc="'+t.contentDesc+'"');if(t.relX!=null&&t.relY!=null)o.push('pos=('+t.relX.toFixed(2)+','+t.relY.toFixed(2)+')');return o.join(', ')||'screen'}
+function sdesc(s){switch(s.type){case'LAUNCH':return 'Launch '+s.value;case'TAP':return 'Tap '+tdesc(s.target);case'LONG_PRESS':return 'Long-press '+tdesc(s.target);case'SET_TEXT':return 'Type text into '+tdesc(s.target)+' ('+((s.value||'').length)+' chars)';case'SCROLL':return 'Scroll '+s.value;case'SWIPE':return 'Swipe '+s.value;case'BACK':return 'Press Back';case'WAIT':return 'Wait '+s.value+' ms';case'SUBMIT':return 'Press Enter / Search';case'OPEN_URL':return 'Open '+s.value;case'WEB_SEARCH':return 'Search the web for "'+s.value+'"'}return s.type}
+const LABEL={LAUNCH:'Launch app',TAP:'Tap',LONG_PRESS:'Long-press',SET_TEXT:'Set text',SCROLL:'Scroll',SWIPE:'Swipe',BACK:'Back',WAIT:'Wait',SUBMIT:'Enter / Search',OPEN_URL:'Open URL',WEB_SEARCH:'Web search'};
+const RISKY=['delete','remove','send','pay','purchase','buy','uninstall','clear data','clear storage','transfer'];
+function risky(name,steps){const h=[name].concat(steps.map(s=>[s.value,s.target&&s.target.text,s.target&&s.target.contentDesc].filter(Boolean).join(' '))).join(' ').toLowerCase();return RISKY.filter(w=>new RegExp('\\b'+w.replace(/ /g,'\\s')).test(h))}
+
+/* ---------- navigation ---------- */
+function tab(t){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===t));document.querySelectorAll('#nv button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='set')refreshPerms()}
+document.querySelectorAll('#nv button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+const sheetOpen=()=>$('sheet').classList.contains('on');
+function openSheet(h){$('shb').innerHTML=h;$('sheet').classList.add('on')}
+function closeSheet(){$('sheet').classList.remove('on');$('shb').innerHTML='';ED=null}
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+window.__back=()=>{if(sheetOpen()){closeSheet();return true}const cur=document.querySelector('.scr.on').id;if(cur!=='home'){tab('home');return true}return false};
+
+/* ---------- HOME ---------- */
+function trigText(){const p=S.prefs;const l=['mic tap','Quick Settings tile'];if(p.wakeEnabled)l.unshift('wake word “Vani”');if(p.volumeDoubleDown)l.push('Volume Down ×2');if(p.volumeUpDown)l.push('Volume Up + Down');if(p.floatingButton)l.push('floating button');return 'Active triggers: '+l.join(', ')+'. The power button can’t be used: Android doesn’t let apps intercept it.'}
+function pendingCard(p){
+  const ok=p.missing.every(v=>(S.pin[v]||'').trim());
+  return '<div class="card pcard"><span class="albl">'+(p.fromAi?'Gemini plan — review before running':'Confirm')+'</span><h3>'+esc(p.title)+'</h3>'
+   +(p.risky.length?'<div class="amb">⚠ Contains risky words: '+esc(p.risky.join(', '))+'. Check every step.</div>':'')
+   +'<ol style="padding-left:20px;font-size:12px;overflow-wrap:anywhere">'+p.steps.map(s=>'<li>'+esc(sdesc(applyIn(s,p.inputs)))+'</li>').join('')+'</ol>'
+   +p.missing.map(v=>'<input class="f" data-in="pin" data-v="'+esc(v)+'" placeholder="'+esc(v)+'" value="'+esc(S.pin[v]||'')+'">').join('')
+   +'<div class="row"><button class="btn g sp" data-a="reject">Cancel</button><button class="btn sp" id="pRun" data-a="approve" '+(ok?'':'disabled')+'>'+ic('play')+' Run</button></div></div>';
+}
+function applyIn(s,inp){const f=t=>t==null?t:t.replace(VAR,(m,k)=>inp[k.trim()]!=null?inp[k.trim()]:m);return {...s,value:f(s.value),target:s.target?{...s.target,text:f(s.target.text),contentDesc:f(s.target.contentDesc)}:s.target}}
+function renderHome(){
+  const a=S.asst||{log:[]};
+  $('orb').classList.toggle('live',!!a.listening);$('wv').style.visibility=a.listening?'visible':'hidden';
+  $('stat').textContent=a.listening&&a.heard?'“'+a.heard+'”':(a.status||'Idle · tap the mic or use a trigger');
+  $('trig').textContent=trigText();
+  let h='';
+  if(a.error)h+='<div class="card"><div class="bad">'+esc(a.error)+'</div><div><button class="chip" data-a="clearErr">Dismiss</button></div></div>';
+  if(a.thinking)h+='<div class="card"><div class="row"><span class="typing"><i></i><i></i><i></i></span> Asking Gemini…</div></div>';
+  if(a.pending)h+=pendingCard(a.pending);else S.pin={};
+  if(a.log&&a.log.length)h+='<div class="card"><div class="row"><h3>Live workflow</h3><span class="sp"></span>'+(a.running?'<button class="chip p" data-a="stop">'+ic('stop')+' Stop</button>':'')+'</div>'
+    +(a.heard?'<div class="mono amb">“'+esc(a.heard)+'”</div>':'')+'<div style="display:flex;flex-direction:column;gap:8px">'
+    +a.log.map(l=>'<div class="stp"><span class="dot '+(l.state==='v'?'ok':l.state==='>'?'run':'')+'">'+(l.state==='v'?ic('check'):l.state==='x'?'<span class="bad">✕</span>':l.state==='>'?'▶':'')+'</span><span style="min-width:0;overflow-wrap:anywhere">'+esc(l.text)+'</span></div>').join('')+'</div></div>';
+  if($('dyn').innerHTML!==h)$('dyn').innerHTML=h;
+  $('hist').innerHTML=S.runs.length?S.runs.slice(0,8).map(r=>'<div class="row"><span class="'+(r.ok?'ok':'bad')+'">'+(r.ok?'✓':'✕')+'</span><div>'+esc(r.title)+'<div class="mut">'+new Date(r.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' · '+esc(r.detail)+'</div></div></div>').join(''):'No runs yet.';
+}
+EV.assistant=d=>{S.asst=d;renderHome()};
+
+/* ---------- ACTIONS ---------- */
+function renderApps(){
+  const q=S.q.trim().toLowerCase();
+  const list=S.apps.filter(a=>!q||a.label.toLowerCase().includes(q)||a.packageName.toLowerCase().includes(q)||S.actions.some(x=>x.packageName===a.packageName&&x.name.toLowerCase().includes(q)));
+  $('apps').innerHTML=!S.apps.length?'<div class="card"><h3>No apps yet</h3><div class="mut">Add an installed app, or type a package name for a debug build.</div></div>':list.map(appCard).join('')||'<div class="card mut">No match.</div>';
+}
+function appCard(ap){
+  const p=ap.packageName,acts=S.actions.filter(x=>x.packageName===p),open=S.open.has(p);
+  let body='';
+  if(open){
+    body='<div class="abody"><span class="albl">Actions</span><div class="agrid">'
+     +acts.map(x=>'<button class="chip" data-a="openAct" data-id="'+x.id+'">'+ic(x.steps.length?'play':'sliders')+'<span>'+esc(x.name)+(x.steps.length?'':'<small>Set up</small>')+'</span></button>').join('')
+     +'</div>'+(acts.length?'':'<div class="mut">No actions yet. Messaging, calling and opening apps already work by voice. Add an action only for custom tasks.</div>')
+     +'<span class="albl">Contacts · “Vani, call mom”</span>'
+     +S.aliases.map(c=>'<div class="ctrow"><div>“'+esc(c.alias)+'” → '+esc(c.contactName)+'<div class="mut">'+esc(c.number)+'</div></div><button class="chip" data-a="delAlias" data-al="'+esc(c.alias)+'" aria-label="Delete shortcut">'+ic('x')+'</button></div>').join('')
+     +'<input class="f" data-in="ctq" placeholder="Search device contacts"><input class="f" data-in="cta" placeholder="Spoken name, e.g. mom (default: contact name)" style="display:none"><div class="ctres"></div>'
+     +'<div class="row"><button class="btn sp" data-a="newAct" data-p="'+esc(p)+'" data-ai="1">'+ic('spark')+' Describe it</button><button class="btn g sp" data-a="rec" data-p="'+esc(p)+'">'+ic('rec')+' Record</button></div>'
+     +'<button class="btn d" data-a="rm" data-p="'+esc(p)+'">'+ic('trash')+' '+(S.rm===p?'Tap again to remove '+esc(ap.label)+' and its actions':'Remove')+'</button></div>';
+  }
+  return '<div class="card acard '+(open?'open':'')+'"><button class="ahead" data-a="togApp" data-p="'+esc(p)+'">'+appIcon(p)+'<span class="sp"><b>'+esc(ap.label)+'</b><span class="mono">'+esc(p)+'</span></span><span class="chip cnt">'+acts.length+'</span><span class="chev">'+ic('chev')+'</span></button>'+body+'</div>';
+}
+/* run / review sheet: an action never runs just because it was tapped */
+let ED=null;
+function openAct(id){
+  const x=S.actions.find(a=>a.id==id);if(!x)return;
+  if(!x.steps.length){ED={p:x.packageName,id:x.id,name:x.name,steps:[],phrases:x.phrases||[],rec:false};return renderEditor()}
+  const vars=varsOf(x.steps),rw=S.prefs.confirmRisky?risky(x.name,x.steps):[];
+  openSheet('<div class="row"><h3 class="sp">'+esc(x.name)+'</h3><button class="chip" data-a="closeSheet">Close</button></div><span class="albl">Steps</span>'
+   +'<ol style="padding:10px 12px 10px 32px;border-radius:14px;background:rgba(127,127,127,.09);overflow-wrap:anywhere;font-size:13px">'+x.steps.map(s=>'<li>'+esc(sdesc(s))+'</li>').join('')+'</ol>'
+   +vars.map((v,i)=>'<input class="f" data-in="rv" data-v="'+esc(v)+'" placeholder="'+esc(v)+'">').join('')
+   +(rw.length?'<div class="amb">⚠ This looks like: '+esc(rw.join(', '))+'. You will be asked to confirm.</div>':'')
+   +'<button class="btn d" data-a="delAct" data-id="'+x.id+'">'+ic('trash')+' Delete this action</button>'
+   +'<div class="row"><button class="btn g sp" data-a="editAct" data-id="'+x.id+'">'+ic('edit')+' Edit</button><button class="btn sp" id="sRun" data-a="runAct" data-id="'+x.id+'" '+(vars.length?'disabled':'')+'>'+ic('play')+' Run</button></div>');
+  S.armed=false;
+}
+function runInputs(){const m={};document.querySelectorAll('#shb [data-in=rv]').forEach(i=>m[i.dataset.v]=i.value.trim());return m}
+/* step editor (new, set up, edit, AI draft and recorder review) */
+function renderEditor(){
+  const e=ED;if(!e)return;const ap=S.apps.find(a=>a.packageName===e.p);
+  openSheet('<div class="row"><h3 class="sp">'+(e.rec?'Review recording':'Action for '+esc(ap?ap.label:e.p))+'</h3><button class="chip" data-a="closeSheet">Close</button></div>'
+   +'<input class="f" data-in="edname" placeholder="Action name, e.g. Message {contact}" value="'+esc(e.name)+'"><div class="mut">Use {name} inside text to ask for a value each run.</div>'
+   +((e.adv||e.rec)?e.steps.map(stepCard).join('')
+     +'<span class="albl">Add step</span><div class="chips">'+Object.keys(LABEL).map(t=>'<button class="chip" data-a="addStep" data-t="'+t+'">'+LABEL[t]+'</button>').join('')+'</div>'
+     +(e.rec?'':'<button class="btn g" data-a="togAdv">Hide steps</button>')
+    :(e.steps.length?'<span class="albl">Steps</span><ol style="padding:10px 12px 10px 32px;border-radius:14px;background:rgba(127,127,127,.09);overflow-wrap:anywhere;font-size:13px">'+e.steps.map(s=>'<li>'+esc(sdesc(s))+'</li>').join('')+'</ol>':'')
+     +'<button class="btn g" data-a="togAdv">'+ic('sliders')+' Edit steps by hand</button>')
+   +(e.rec?'':'<span class="albl">What should it do?</span><textarea class="f" data-in="aiq" rows="3" placeholder="e.g. Open the chat with {contact}, type {message}, press Send">'+esc(e.ai||'')+'</textarea><button class="btn" data-a="aiDraft">'+ic('spark')+' '+(e.steps.length?'Redo with AI':'Create with AI')+'</button><div class="mut" id="aiMsg">'+esc(e.aiMsg||'')+'</div>')
+   +'<div class="row"><button class="btn g sp" data-a="closeSheet">Discard</button><button class="btn sp" id="edSave" data-a="saveEd">Save</button></div>');
+  edReady();
+}
+function stepCard(s,i){
+  const t=s.target||{},tg=['TAP','LONG_PRESS','SET_TEXT'].includes(s.type),val=['LAUNCH','SET_TEXT','SCROLL','SWIPE','WAIT','OPEN_URL','WEB_SEARCH'].includes(s.type);
+  const vl={LAUNCH:'Package',SET_TEXT:'Text (use {name} for inputs)',SCROLL:'up / down / left / right',SWIPE:'up / down / left / right',WAIT:'Milliseconds',OPEN_URL:'Web address',WEB_SEARCH:'Search query (use {name} for inputs)'}[s.type];
+  return '<div class="stepc"><div class="row"><b class="sp">'+(i+1)+'. '+LABEL[s.type]+'</b><button class="chip" data-a="stUp" data-i="'+i+'" aria-label="Move up">'+ic('up')+'</button><button class="chip" data-a="stDn" data-i="'+i+'" aria-label="Move down">'+ic('down')+'</button><button class="chip" data-a="stDel" data-i="'+i+'" aria-label="Delete step">'+ic('trash')+'</button></div>'
+   +'<div class="sdesc" id="sd'+i+'">'+esc(sdesc(s))+'</div>'
+   +(tg?'<input class="f" data-in="stf" data-i="'+i+'" data-f="viewId" placeholder="View id (com.app:id/send)" value="'+esc(t.viewId||'')+'"><input class="f" data-in="stf" data-i="'+i+'" data-f="text" placeholder="Text on element" value="'+esc(t.text||'')+'"><input class="f" data-in="stf" data-i="'+i+'" data-f="contentDesc" placeholder="Content description" value="'+esc(t.contentDesc||'')+'">':'')
+   +(val?'<input class="f" data-in="stf" data-i="'+i+'" data-f="value" placeholder="'+vl+'" value="'+esc(s.value||'')+'">':'')
+   +'<div class="two"><input class="f" data-in="stf" data-i="'+i+'" data-f="timeoutMs" inputmode="numeric" placeholder="Timeout ms" value="'+s.timeoutMs+'"><input class="f" data-in="stf" data-i="'+i+'" data-f="retries" inputmode="numeric" placeholder="Retries" value="'+s.retries+'"></div>'
+   +'<div class="row"><button class="chip" data-a="stTest" data-i="'+i+'">'+ic('play')+' Test</button><span class="mut sp" id="tr'+i+'"></span></div></div>';
+}
+function edReady(){const b=$('edSave');if(b)b.disabled=!(ED.name.trim()&&ED.steps.length)}
+function setStepField(i,f,v){
+  const s=ED.steps[i];
+  if(f==='timeoutMs'){s.timeoutMs=Math.min(60000,Math.max(500,parseInt(v)||s.timeoutMs))}
+  else if(f==='retries'){s.retries=Math.min(5,Math.max(0,parseInt(v)||0))}
+  else if(f==='value'){s.value=v}
+  else{s.target=s.target||{};s.target[f]=v||null}
+  const d=$('sd'+i);if(d)d.textContent=sdesc(s);
+}
+function cleanSteps(st){return st.map(s=>{const o={...s};if(o.target){const t=o.target;if(!t.viewId&&!t.text&&!t.contentDesc&&t.relX==null)o.target=null}return o})}
+
+/* picker */
+async function openPick(){
+  openSheet('<div class="row"><h3 class="sp">Installed apps</h3><button class="chip" data-a="closeSheet">Close</button></div><input class="f" data-in="psq" placeholder="Search name or package"><div id="plist" style="display:flex;flex-direction:column;gap:4px;max-height:48vh;overflow:auto"><div class="mut">Loading…</div></div><div class="row"><input class="f sp" id="pkg" placeholder="Not listed? Package name"><button class="btn" data-a="addPkg">'+ic('plus')+' Add</button></div>');
+  try{pickList=await native('installed');renderPick('')}catch(e){$('plist').innerHTML='<div class="bad">'+esc(e.message)+'</div>'}
+}
+let pickList=[];
+function renderPick(q){q=q.toLowerCase();const l=pickList.filter(a=>!q||a.label.toLowerCase().includes(q)||a.p.toLowerCase().includes(q));
+  $('plist').innerHTML=l.map(a=>'<button class="pi" data-a="pickApp" data-p="'+esc(a.p)+'" data-l="'+esc(a.label)+'">'+appIcon(a.p)+'<span class="sp" style="min-width:0"><b>'+esc(a.label)+'</b><span class="mono" style="display:block">'+esc(a.p)+'</span></span></button>').join('')||'<div class="mut">No match.</div>'}
+
+/* ---------- CHAT ---------- */
+function renderChat(){
+  const box=$('msgs');let h='';
+  if(!S.chat.length)h='<div class="mut" style="padding:0 2px">Ask me to build an action, change a setting, or explain what’s set up. Nothing is saved until you approve it.</div>';
+  S.chat.forEach((m,mi)=>{
+    h+='<div class="m '+(m.u?'u':'a')+(m.err?' err':'')+'" data-time="'+esc(m.time)+'">'+esc(m.t)+'</div>';
+    (m.props||[]).forEach((p,pi)=>{
+      h+='<div class="propc"><span class="albl">'+(p.kind==='action'?'Proposed action':'Proposed setting')+'</span>'
+       +(p.kind==='action'?'<b>'+esc(p.name)+'</b><div class="mono">'+esc(p.packageName)+'</div><ol>'+p.steps.map(s=>'<li>'+esc(sdesc(s))+'</li>').join('')+'</ol>':'<div>'+esc(p.key)+' → '+esc(p.value)+'</div>')
+       +(p.state===1?'<div class="mut">Applied</div>':p.state===2?'<div class="mut">Rejected</div>':'<div class="row"><button class="btn g sp" data-a="propNo" data-m="'+mi+'" data-pi="'+pi+'">Reject</button><button class="btn sp" data-a="propYes" data-m="'+mi+'" data-pi="'+pi+'">Approve</button></div>')+'</div>';
+    });
+  });
+  if(S.typing)h+='<div class="m a" data-time=""><span class="typing"><i></i><i></i><i></i></span></div>';
+  box.innerHTML=h;box.scrollTop=box.scrollHeight;
+}
+const nowT=()=>new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+async function sendChat(t){
+  t=(t||$('ci').value).trim();if(!t||S.typing)return;$('ci').value='';
+  S.chat.push({u:true,t,time:nowT()});S.typing=true;renderChat();
+  try{
+    const hist=S.chat.filter(m=>!m.err).map(m=>({role:m.u?'user':'model',text:m.t}));
+    const r=await native('chat',{history:hist});
+    const pr=r.proposals||[];S.chat.push({u:false,t:r.text||(pr.length?'Here’s what I’d change — approve to apply:':'I couldn’t turn that into an action. Messages, calls and opening apps work from Home, for example “message Raja hi”.'),time:nowT(),props:pr});
+  }catch(e){S.chat.push({u:false,t:e.message,err:true,time:nowT()})}
+  S.typing=false;renderChat();
+}
+
+/* ---------- SETTINGS ---------- */
+function sec(title,icon,inner){const o=S.sec.has(title);return '<div class="card acc '+(o?'open':'')+'"><button class="acch" data-a="sec" data-s="'+esc(title)+'"><span class="acci">'+ic(icon)+'</span><b>'+title+'</b><span class="accc">'+ic('chev')+'</span></button><div class="accb">'+inner+'</div></div>'}
+const sw=(k,on)=>'<button class="sw '+(on?'on':'')+'" role="switch" aria-checked="'+!!on+'" data-a="pref" data-k="'+k+'" data-v="'+(!on)+'"></button>';
+function trow(t,sub,k,on){return '<div class="row"><div class="sp"><div>'+t+'</div>'+(sub?'<div class="mut">'+sub+'</div>':'')+'</div>'+sw(k,on)+'</div>'}
+function renderSettings(){
+  if(document.querySelector('#setb input:focus,#setb textarea:focus'))return;   // never wipe what is being typed
+  const p=S.prefs,mdl=S.models.length?S.models:[{id:p.model,desc:'Save your key to load the live model list.'}];
+  const core=S.perms.filter(x=>x.group==='core'),od=S.perms.filter(x=>x.group!=='core');
+  const prow=x=>'<div class="pm"><div><b>'+esc(x.title)+'</b><small>'+esc(x.why)+'</small></div><button class="chip '+(x.granted?'ok':'p')+'" data-a="perm" data-id="'+x.id+'">'+(x.granted?'Granted':'Grant')+'</button></div>';
+  let h='';
+  h+=sec('Gemini','spark','<input class="f" id="gkey" type="password" data-in="gkey" placeholder="'+(p.hasGeminiKey?'Key saved (encrypted). Paste to replace.':'Paste your API key')+'" value="'+esc(S.keyDraft)+'"><div class="row"><span class="mut sp">'+esc(S.keyStatus)+'</span><button class="chip p" data-a="saveKey">Save &amp; test</button></div>'
+    +'<span class="albl">Model</span><button class="dd" data-a="dd" aria-expanded="'+S.dd+'"><span>'+esc(p.model)+'</span>'+ic('chev')+'</button>'
+    +'<div class="ddl '+(S.dd?'on':'')+'">'+mdl.map(m=>'<button class="ddo" data-a="model" data-id="'+esc(m.id)+'" aria-selected="'+(m.id===p.model)+'"><span>'+esc(m.id)+'<small>'+esc((m.desc||'').slice(0,140))+'</small></span>'+ic('check')+'</button>').join('')+'</div>'
+    +'<div class="mut">The list comes from the live ListModels call. Free-tier limits differ per model and change; check ai.google.dev/gemini-api/docs/rate-limits for yours. Rate-limit errors are shown in chat and on Home.</div>');
+  h+=sec('Voice','mic','<div class="row"><span class="sp">Silence before action</span><span class="mut" id="silv">'+Number(p.silenceSec).toFixed(1)+' s</span></div><input type="range" min="0.5" max="10" step="0.1" value="'+p.silenceSec+'" data-in="sil" aria-label="Silence before action in seconds" style="width:100%"><div class="mut">How long Vani waits after you stop speaking before acting. Speaking again restarts the timer. Vani uses its own timer because many recognizers ignore silence settings.</div>');
+  h+=sec('Wake word','wave',trow('Listen for “Vani”','Foreground service, on-device (Picovoice Porcupine)','wakeEnabled',p.wakeEnabled)
+    +'<div class="mut">Status: '+(p.hasPicoKey&&p.hasWakeModel?'key and model present':'needs '+(p.hasPicoKey?'':'AccessKey ')+(p.hasWakeModel?'':'keyword file (.ppn)'))+'</div>'
+    +'<input class="f" id="pkey" type="password" data-in="pkey" placeholder="'+(p.hasPicoKey?'AccessKey saved. Paste to replace.':'Picovoice AccessKey')+'" value="'+esc(S.picoDraft)+'">'
+    +'<div class="row"><button class="chip sp" data-a="savePico">Save key</button><button class="chip sp" data-a="ppn">'+ic('upload')+' Import .ppn</button></div>'
+    +'<div class="row"><span class="sp">Sensitivity</span><span class="mut" id="sensv">'+Number(p.wakeSensitivity).toFixed(2)+'</span></div><input type="range" min="0" max="1" step="0.05" value="'+p.wakeSensitivity+'" data-in="sens" style="width:100%">'
+    +'<div class="mut">How “Vani” is trained: Vani can’t ship a ready-made model. Porcupine wake words are trained by Picovoice: (1) create a free account at console.picovoice.ai and copy your AccessKey; (2) open Porcupine, choose English, type “Vani”, train it and download the model for Android (.ppn); (3) import it here. Changing the word means training and importing a new .ppn. Free keys have usage limits set by Picovoice. Other triggers keep working without this.</div>');
+  h+=sec('Triggers','power',trow('Volume Down ×2','Needs the accessibility service','volumeDoubleDown',p.volumeDoubleDown)+trow('Volume Up then Down','Needs the accessibility service','volumeUpDown',p.volumeUpDown)+trow('Floating mic button','Shown over other apps','floatingButton',p.floatingButton)
+    +'<button class="btn g" data-a="assist">Set Vani as default assistant</button><div class="mut">Quick Settings tile: edit your tiles and add “Vani”. Power button: Android does not let apps intercept or detect it, so it can’t be a trigger. The system long-press-power assistant gesture works only after Vani is your default digital assistant.</div>');
+  h+=sec('Permissions','shield','<span class="pmh">Core</span>'+core.map(prow).join('')+'<span class="pmh">When a feature needs it</span>'+od.map(prow).join('')+'<div class="mut">SMS, call log, media, camera, location, nearby devices, calendar, notification access, Do Not Disturb, system settings, usage access and exact alarms are not requested because this version has no feature that uses them.</div>');
+  h+=sec('Safety','shield',trow('Confirm risky actions','Delete, send, pay, uninstall, clear data','confirmRisky',p.confirmRisky)+'<div class="mut">Screen text and notifications are only ever treated as data, never as instructions for the AI. Typed passwords are never recorded or logged.</div>');
+  h+=sec('Data','folder','<div class="row"><button class="chip sp" data-a="export">Export JSON</button><button class="chip sp" data-a="import">Import JSON</button></div><div class="mut">Versioned export (version 1) of apps, actions and contact shortcuts. API keys are never exported.</div><button class="chip" data-a="clearRuns">Clear history</button>');
+  h+=sec('About &amp; UI','info','<div class="mut">Version '+esc(S.ver)+' · '+(S.flavorAll?'personal flavor (QUERY_ALL_PACKAGES; not allowed on Google Play)':'play flavor (launcher apps only)')+'</div>'
+    +'<div class="mut">This screen is HTML. Source: <span class="mono">'+esc(S.ui.source||'')+'</span></div>'
+    +'<div class="mut">To edit the UI without rebuilding, copy a modified index.html to <span class="mono">'+esc(S.ui.custom||'Android/data/&lt;app&gt;/files/ui/index.html')+'</span> and tap Reload. Reset removes your copy.</div>'
+    +'<div class="row"><button class="chip sp" data-a="reloadUi">Reload UI</button><button class="chip sp" data-a="resetUi">Reset to bundled</button></div>');
+  $('setb').innerHTML=h;
+}
+async function refreshPerms(){try{S.perms=await native('perms');S.prefs=await native('prefs');renderSettings();renderHome()}catch(e){}}
+EV.resume=()=>{refreshPerms();reload()};
+EV.toast=toast;
+EV.recording=d=>{ED={p:d.p,id:0,name:'',steps:d.steps||[],phrases:[],rec:true};tab('acts');if(!ED.steps.length)toast('Nothing was recorded');renderEditor()};
+
+/* ---------- actions (click delegation) ---------- */
+const ACT={
+  mic(){S.asst.listening?native('stopListen'):native('listen').catch(fail)},
+  go(){const t=$('hi').value.trim();if(!t)return;$('hi').value='';native('command',{text:t}).catch(fail)},
+  clearErr(){native('clearError')},stop(){native('stop')},reject(){native('reject')},
+  approve(){const m={};document.querySelectorAll('#dyn [data-in=pin]').forEach(i=>m[i.dataset.v]=i.value.trim());native('approve',{inputs:m}).catch(fail)},
+  togApp(d){S.open.has(d.p)?S.open.delete(d.p):S.open.add(d.p);renderApps()},
+  async rm(d){if(S.rm!==d.p){S.rm=d.p;renderApps();setTimeout(()=>{if(S.rm===d.p){S.rm=null;renderApps()}},3500);return}S.rm=null;await native('removeApp',{p:d.p}).catch(fail);S.open.delete(d.p);reload()},
+  openAct(d){openAct(d.id)},closeSheet(){closeSheet()},
+  editAct(d){const x=S.actions.find(a=>a.id==d.id);ED={p:x.packageName,id:x.id,name:x.name,steps:JSON.parse(JSON.stringify(x.steps)),phrases:x.phrases||[],rec:false};renderEditor()},
+  async runAct(d){
+    const x=S.actions.find(a=>a.id==d.id),inp=runInputs(),rw=S.prefs.confirmRisky?risky(x.name,x.steps):[];
+    if(Object.values(inp).some(v=>!v))return;
+    if(rw.length&&!S.armed){S.armed=true;$('sRun').textContent='Tap again to confirm';return}
+    closeSheet();tab('home');native('run',{title:x.name,steps:x.steps,inputs:inp}).catch(fail);
+  },
+  newAct(d){ED={p:d.p,id:0,name:'',steps:[],phrases:[],rec:false,ai:'',aiMsg:''};renderEditor();if(d.ai){const q=document.querySelector('[data-in=aiq]');q&&q.focus()}},
+  addStep(d){const t=d.t,ap=ED.p;ED.steps.push(t==='LAUNCH'?{type:t,value:ap,timeoutMs:5000,retries:1}:t==='SCROLL'||t==='SWIPE'?{type:t,value:'down',timeoutMs:5000,retries:1}:t==='WAIT'?{type:t,value:'1000',timeoutMs:5000,retries:1}:t==='BACK'||t==='SUBMIT'?{type:t,timeoutMs:5000,retries:1}:t==='OPEN_URL'?{type:t,value:'https://',timeoutMs:5000,retries:1}:t==='WEB_SEARCH'?{type:t,value:'',timeoutMs:5000,retries:1}:{type:t,target:{text:''},timeoutMs:5000,retries:1});const y=$('shb').scrollTop;renderEditor();$('shb').scrollTop=y},
+  stUp(d){const i=+d.i;if(i>0){[ED.steps[i-1],ED.steps[i]]=[ED.steps[i],ED.steps[i-1]];renderEditor()}},
+  stDn(d){const i=+d.i;if(i<ED.steps.length-1){[ED.steps[i+1],ED.steps[i]]=[ED.steps[i],ED.steps[i+1]];renderEditor()}},
+  stDel(d){ED.steps.splice(+d.i,1);renderEditor()},
+  async stTest(d){const i=+d.i,o=$('tr'+i);o.textContent='Testing…';try{const r=await native('testStep',{step:cleanSteps([ED.steps[i]])[0]});o.className='mut sp '+(String(r).startsWith('OK')?'ok':'bad');o.textContent=r}catch(e){o.className='mut sp bad';o.textContent=e.message}},
+  togAdv(){ED.adv=!ED.adv;renderEditor()},
+  async delAct(d){await native('deleteAction',{id:+d.id}).catch(fail);closeSheet();reload()},
+  async aiDraft(){const m=$('aiMsg');if(!(ED.ai||'').trim()){m.textContent='Describe what it should do first.';return}m.textContent='Thinking…';try{ED.steps=await native('draft',{p:ED.p,text:ED.ai});if(!ED.name.trim())ED.name=ED.ai.trim().replace(/\s+/g,' ').slice(0,40);ED.aiMsg='Done. Check the steps, then Save.';renderEditor()}catch(e){m.textContent=e.message}},
+  async saveEd(){const e=ED;await native('saveAction',{action:{id:e.id,packageName:e.p,name:e.name.trim(),steps:cleanSteps(e.steps),phrases:e.phrases||[]}}).catch(fail);closeSheet();reload()},
+  pick(){openPick()},
+  async pickApp(d){const n=await native('addApp',{p:d.p,label:d.l,manual:false}).catch(fail);closeSheet();S.open.add(d.p);reload()},
+  async addPkg(){const p=$('pkg').value.trim();if(!p.includes('.'))return toast('Enter a full package name, e.g. com.example.app');const n=await native('addApp',{p,label:p.split('.').pop().replace(/^./,c=>c.toUpperCase()),manual:true}).catch(fail);if(n)toast(n);closeSheet();S.open.add(p);reload()},
+  async rec(d){try{const r=await native('record',{p:d.p});if(r)toast(r)}catch(e){fail(e)}},
+  async delAlias(d){await native('deleteAlias',{alias:d.al}).catch(fail);reload()},
+  async ctPick(d,el){const card=el.closest('.abody'),al=card.querySelector('[data-in=cta]').value.trim()||d.n;await native('saveAlias',{alias:{alias:al.toLowerCase(),contactName:d.n,number:d.num}}).catch(fail);reload()},
+  async ctPerm(){native('requestPerm',{id:'contacts'})},
+  sug(d){sendChat(d.t)},chatSend(){sendChat()},chatClear(){S.chat=[];renderChat()},
+  async propYes(d){const m=S.chat[+d.m],p=m.props[+d.pi];try{const n=await native('applyProposal',{proposal:p});p.state=1;S.chat.push({u:false,t:n,time:nowT()});reload();refreshPerms()}catch(e){S.chat.push({u:false,t:e.message,err:true,time:nowT()})}renderChat()},
+  propNo(d){S.chat[+d.m].props[+d.pi].state=2;renderChat()},
+  sec(d){S.sec.has(d.s)?S.sec.delete(d.s):S.sec.add(d.s);renderSettings()},
+  async pref(d){const v=d.v==='true';try{S.prefs=await native('setPref',{key:d.k,value:v});renderSettings();renderHome()}catch(e){fail(e)}},
+  async saveKey(){const k=S.keyDraft.trim();if(!k)return toast('Paste a key first');S.keyStatus='Testing…';renderSettings();try{const r=await native('saveKey',{key:k});S.keyStatus=r.status;S.models=r.models;S.keyDraft='';S.prefs=await native('prefs')}catch(e){S.keyStatus=e.message}renderSettings()},
+  dd(){S.dd=!S.dd;renderSettings();if(S.dd&&!S.models.length&&S.prefs.hasGeminiKey)native('models').then(m=>{S.models=m;renderSettings()}).catch(e=>{S.keyStatus=e.message;renderSettings()})},
+  async model(d){S.prefs=await native('setPref',{key:'model',value:d.id}).catch(e=>{fail(e);return S.prefs});S.dd=false;renderSettings()},
+  async savePico(){if(!S.picoDraft.trim())return toast('Paste your AccessKey first');S.prefs=await native('savePico',{key:S.picoDraft}).catch(e=>{fail(e);return S.prefs});S.picoDraft='';toast('AccessKey saved (encrypted).');renderSettings()},
+  ppn(){native('importPpn').catch(fail)},assist(){native('openAssistantSettings').catch(fail)},export(){native('export').catch(fail)},import(){native('import').catch(fail)},
+  async clearRuns(){await native('clearRuns').catch(fail);reload()},
+  async perm(d){native('requestPerm',{id:d.id}).catch(fail)},
+  reloadUi(){native('reloadUi').catch(fail)},async resetUi(){await native('resetUi').catch(fail)}
+};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.disabled)return;const f=ACT[t.dataset.a];if(f)f(t.dataset,t,e)});
+/* ---------- input delegation ---------- */
+let ctT=0;
+const INP={
+  aq(t){S.q=t.value;renderApps()},
+  pin(t){S.pin[t.dataset.v]=t.value;const r=$('pRun');if(r)r.disabled=![...document.querySelectorAll('#dyn [data-in=pin]')].every(i=>i.value.trim())},
+  rv(){const r=$('sRun');if(r)r.disabled=Object.values(runInputs()).some(v=>!v)},
+  edname(t){ED.name=t.value;edReady()},aiq(t){ED.ai=t.value},
+  stf(t){setStepField(+t.dataset.i,t.dataset.f,t.value)},
+  psq(t){renderPick(t.value)},
+  gkey(t){S.keyDraft=t.value},pkey(t){S.picoDraft=t.value},
+  sil(t){$('silv').textContent=Number(t.value).toFixed(1)+' s'},sens(t){$('sensv').textContent=Number(t.value).toFixed(2)},
+  ctq(t){clearTimeout(ctT);const box=t.closest('.abody'),res=box.querySelector('.ctres'),al=box.querySelector('[data-in=cta]');
+    if(!t.value.trim()){res.innerHTML='';al.style.display='none';return}
+    ctT=setTimeout(async()=>{try{const r=await native('contacts',{q:t.value.trim()});
+      if(r.needsPermission){res.innerHTML='<div class="mut">Contacts permission is needed.</div><button class="chip p" data-a="ctPerm">Grant contacts</button>';return}
+      al.style.display=r.results.length?'':'none';
+      res.innerHTML=r.results.map(c=>'<button data-a="ctPick" data-n="'+esc(c.name)+'" data-num="'+esc(c.number)+'"><span class="sp" style="min-width:0">'+esc(c.name)+'<span class="mut" style="display:block">'+esc(c.number)+'</span></span>'+ic('plus')+'</button>').join('')||'<div class="mut">No matches.</div>'}catch(e){res.innerHTML='<div class="bad">'+esc(e.message)+'</div>'}},250)}
+};
+document.addEventListener('input',e=>{const f=INP[e.target.dataset.in];if(f)f(e.target)});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.in==='sil')native('setPref',{key:'silenceSec',value:Math.round(t.value*10)/10}).then(p=>S.prefs=p).catch(fail);if(t.dataset.in==='sens')native('setPref',{key:'wakeSensitivity',value:+t.value}).then(p=>S.prefs=p).catch(fail)});
+$('hi').addEventListener('keydown',e=>{if(e.key==='Enter')ACT.go()});
+$('ci').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
+
+/* ---------- boot ---------- */
+(async function(){
+  if(!HAS)$('banner').style.display='block';
+  try{const b=await native('boot');S.prefs=b.prefs;S.perms=b.perms;S.flavorAll=b.flavorAll;S.ver=b.version;setData(b.data);S.ui=await native('uiInfo')||{}}catch(e){fail(e)}
+  renderHome();renderApps();renderChat();renderSettings();
+  if(HAS)VaniNative.uiSource&&(S.ui.source=S.ui.source||VaniNative.uiSource());
+})();
+
+</script></body></html>

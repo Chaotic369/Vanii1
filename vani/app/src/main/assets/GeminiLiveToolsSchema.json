@@ -1,0 +1,87 @@
+[
+  {
+    "name": "tap_element",
+    "description": "Taps an element on the screen matching the spoken text or description, with OCR fallback.",
+    "parameters": {
+      "type": "OBJECT",
+      "properties": {
+        "query": { "type": "STRING", "description": "Visible text or description of the UI element to tap." }
+      },
+      "required": ["query"]
+    }
+  },
+  {
+    "name": "tap_coordinates",
+    "description": "Taps directly on normalized screen coordinates (0.0 to 1.0).",
+    "parameters": {
+      "type": "OBJECT",
+      "properties": {
+        "xNorm": { "type": "NUMBER", "description": "Horizontal position 0.0 to 1.0 from left" },
+        "yNorm": { "type": "NUMBER", "description": "Vertical position 0.0 to 1.0 from top" }
+      },
+      "required": ["xNorm", "yNorm"]
+    }
+  },
+  {
+    "name": "type_text",
+    "description": "Types the text into the active or matching input box, with clipboard paste fallback.",
+    "parameters": {
+      "type": "OBJECT",
+      "properties": {
+        "text": { "type": "STRING", "description": "Text to type into the field" },
+        "submit": { "type": "BOOLEAN", "description": "Whether to press Enter or Search immediately after typing" }
+      },
+      "required": ["text"]
+    }
+  },
+  {
+    "name": "press_key",
+    "description": "Dispatches system navigation or keyboard key events.",
+    "parameters": {
+      "type": "OBJECT",
+      "properties": {
+        "key": {
+          "type": "STRING",
+          "enum": ["ENTER", "SEARCH", "BACK", "HOME", "RECENTS"],
+          "description": "The key or system global action to execute"
+        }
+      },
+      "required": ["key"]
+    }
+  },
+  {
+    "name": "scroll",
+    "description": "Scrolls the currently visible screen content up or down using node action or touch swipe.",
+    "parameters": {
+      "type": "OBJECT",
+      "properties": {
+        "direction": { "type": "STRING", "enum": ["UP", "DOWN"], "description": "Direction to scroll" }
+      },
+      "required": ["direction"]
+    }
+  },
+  {
+    "name": "open_url",
+    "description": "Opens a URL directly via Intent.",
+    "parameters": {
+      "type": "OBJECT",
+      "properties": {
+        "url": { "type": "STRING", "description": "URL to open" },
+        "packageName": { "type": "STRING", "description": "Optional browser package name" }
+      },
+      "required": ["url"]
+    }
+  },
+  {
+    "name": "web_search",
+    "description": "Performs a direct web search via Intent.",
+    "parameters": {
+      "type": "OBJECT",
+      "properties": {
+        "query": { "type": "STRING", "description": "Search query" },
+        "packageName": { "type": "STRING", "description": "Optional browser package name" }
+      },
+      "required": ["query"]
+    }
+  }
+]

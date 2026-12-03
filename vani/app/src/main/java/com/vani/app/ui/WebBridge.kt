@@ -1,0 +1,290 @@
+package com.vani.app.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import android.util.Base64
+import android.webkit.JavascriptInterface
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.lifecycleScope
+import com.vani.app.BuildConfig
+import com.vani.app.VaniApp
+import com.vani.app.assistant.AssistantState
+import com.vani.app.assistant.WakeWordService
+import com.vani.app.data.*
+import com.vani.app.data.Target
+import com.vani.app.executor.StepExecutor
+import com.vani.app.executor.StepFailure
+import com.vani.app.executor.VaniAccessibilityService
+import com.vani.app.gemini.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.*
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+/**
+ * JSON bridge between the HTML UI and the native app. JS calls VaniNative.call(id, method, argsJson); the answer arrives
+ * through window.__vani.res(id, ok, json). Native pushes events through window.__vani.ev(name, json).
+ * Everything the UI shows comes from here; there is no sample data inside the app.
+ */
+class WebBridge(private val a: MainActivity) {
+    private val app = VaniApp.get(a)
+    private var recJob: Job? = null
+
+    @JavascriptInterface fun isDark(): Boolean = a.isDark
+    @JavascriptInterface fun powerSave(): Boolean = (a.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
+    @JavascriptInterface fun uiSource(): String = if (a.customUi.exists()) a.customUi.absolutePath else "bundled (assets/ui/index.html)"
+    @JavascriptInterface fun customUiPath(): String = a.customUi.absolutePath
+
+    @JavascriptInterface fun call(id: Int, method: String, args: String) {
+        a.runOnUiThread {
+            a.lifecycleScope.launch {
+                var ok = true
+                val out: JsonElement = try { handle(method, Json.parseToJsonElement(args).jsonObject) }
+                catch (e: CancellationException) { throw e }
+                catch (e: GeminiException) { ok = false; JsonPrimitive((e.message ?: "Gemini error") + (e.retryAfterSec?.let { " Retry in ${it}s." } ?: "")) }
+                catch (e: Exception) { ok = false; JsonPrimitive("${e.javaClass.simpleName}: ${e.message}") }
+                a.web.evaluateJavascript("window.__vani.res($id,$ok,${js(out)})", null)
+            }
+        }
+    }
+
+    private fun js(e: JsonElement) = e.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    fun emit(name: String, data: JsonElement) = a.runOnUiThread { a.web.evaluateJavascript("window.__vani&&window.__vani.ev(${JsonPrimitive(name)},${js(data)})", null) }
+
+    private fun JsonObject.str(k: String) = this[k]?.jsonPrimitive?.contentOrNull ?: ""
+    private fun JsonObject.bool(k: String) = this[k]?.jsonPrimitive?.booleanOrNull ?: false
+    private inline fun <reified T> JsonObject.dec(k: String): T = AppJson.decodeFromJsonElement(this[k] ?: JsonNull)
+    private inline fun <reified T> enc(v: T): JsonElement = AppJson.encodeToJsonElement(v)
+
+    // ---------- JSON builders ----------
+    private fun prefsJson(p: Prefs) = buildJsonObject {
+        put("silenceSec", p.silenceSec); put("model", p.model); put("wakeEnabled", p.wakeEnabled); put("wakeSensitivity", p.wakeSensitivity)
+        put("volumeDoubleDown", p.volumeDoubleDown); put("volumeUpDown", p.volumeUpDown); put("floatingButton", p.floatingButton)
+        put("confirmRisky", p.confirmRisky); put("hasGeminiKey", p.hasGeminiKey); put("hasPicoKey", p.hasPicoKey); put("hasWakeModel", p.wakeModelPath.isNotBlank())
+    }
+
+    fun assistantJson(s: AssistantState): JsonElement = buildJsonObject {
+        put("listening", s.listening); put("heard", s.heard); put("status", s.status); put("thinking", s.thinking); put("running", s.running)
+        put("error", s.error?.let { JsonPrimitive(it) } ?: JsonNull)
+        putJsonArray("log") { s.log.forEach { l -> addJsonObject { put("text", l.text); put("state", l.state.toString()) } } }
+        put("pending", s.pending?.let { p -> buildJsonObject {
+            put("title", p.title); put("steps", enc(p.steps)); put("inputs", enc(p.inputs)); put("missing", enc(p.missing)); put("fromAi", p.fromAi); put("risky", enc(p.risky))
+        } } ?: JsonNull)
+    }
+
+    fun recordingJson(pkg: String): JsonElement = buildJsonObject { put("p", pkg); put("steps", enc(app.recorder.steps.value)) }
+
+    private suspend fun dataJson(): JsonElement {
+        val (apps, actions, aliases) = app.repo.snapshot()
+        val runs = app.repo.runs.first()
+        return buildJsonObject {
+            put("apps", enc(apps)); put("actions", enc(actions)); put("aliases", enc(aliases))
+            putJsonArray("runs") { runs.forEach { r -> addJsonObject { put("at", r.at); put("title", r.title); put("ok", r.ok); put("detail", r.detail) } } }
+        }
+    }
+
+    private class P(val id: String, val title: String, val why: String, val group: String, val granted: () -> Boolean)
+    private fun has(p: String) = a.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+    private val perms = listOf(
+        P("accessibility", "Accessibility service", "Performs and records taps, typing and scrolling; volume-key trigger.", "core") { VaniAccessibilityService.connected },
+        P("overlay", "Display over other apps", "Optional: floating mic button when the accessibility service is off. The status pill and recorder bubble use the accessibility overlay.", "core") { Settings.canDrawOverlays(a) },
+        P("mic", "Microphone", "Listen for commands and the wake word.", "core") { has(Manifest.permission.RECORD_AUDIO) },
+        P("notifications", "Notifications", "Required to show the wake-word service notification.", "core") { Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS) },
+        P("battery", "Battery optimisation exemption", "Keeps the wake-word service alive in the background.", "core") { (a.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(a.packageName) },
+        P("contacts", "Contacts", "Search your contacts to create spoken shortcuts.", "ondemand") { has(Manifest.permission.READ_CONTACTS) },
+        P("phone", "Phone", "Place calls directly for “call mom”. Without it Vani opens the dialer instead.", "ondemand") { has(Manifest.permission.CALL_PHONE) },
+    )
+    private fun permsJson() = buildJsonArray { perms.forEach { p -> addJsonObject { put("id", p.id); put("title", p.title); put("why", p.why); put("group", p.group); put("granted", p.granted()) } } }
+
+    private fun requestPerm(id: String) {
+        fun sys(action: String, pkg: Boolean = false) = a.startActivity(Intent(action).apply { if (pkg) data = Uri.parse("package:${a.packageName}") })
+        fun rt(p: String) { if (has(p)) a.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.packageName}"))) else a.permLauncher.launch(p) }
+        when (id) {
+            "accessibility" -> sys(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            "overlay" -> sys(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true)
+            "mic" -> rt(Manifest.permission.RECORD_AUDIO)
+            "notifications" -> if (Build.VERSION.SDK_INT >= 33) rt(Manifest.permission.POST_NOTIFICATIONS)
+            "battery" -> sys(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, true)
+            "contacts" -> rt(Manifest.permission.READ_CONTACTS)
+            "phone" -> rt(Manifest.permission.CALL_PHONE)
+        }
+    }
+
+    private suspend fun iconData(pkg: String): String = withContext(Dispatchers.Default) {
+        runCatching {
+            val bmp = (app.repo.iconFor(pkg) ?: return@runCatching "").toBitmap(96, 96)
+            val bo = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.PNG, 100, bo)
+            "data:image/png;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP)
+        }.getOrDefault("")
+    }
+
+    // ---------- methods ----------
+    private suspend fun handle(m: String, q: JsonObject): JsonElement = when (m) {
+        "boot" -> buildJsonObject {
+            put("dark", a.isDark); put("flavorAll", BuildConfig.ALL_PACKAGES); put("version", BuildConfig.VERSION_NAME)
+            put("prefs", prefsJson(app.settings.prefs.first())); put("data", dataJson()); put("perms", permsJson())
+        }
+        "data" -> dataJson()
+        "prefs" -> prefsJson(app.settings.prefs.first())
+        "perms" -> permsJson()
+        "requestPerm" -> { requestPerm(q.str("id")); JsonNull }
+        "icon" -> JsonPrimitive(iconData(q.str("p")))
+        "installed" -> withContext(Dispatchers.Default) { buildJsonArray { app.repo.installedApps().forEach { x -> addJsonObject { put("p", x.packageName); put("label", x.label) } } } }
+        "addApp" -> { val p = q.str("p").trim(); val manual = q.bool("manual")
+            val note = if (manual && !app.repo.isInstalled(p)) "$p is not installed on this phone. Added anyway so you can build actions for it." else ""
+            app.repo.addApp(p, q.str("label"), manual); JsonPrimitive(note) }
+        "removeApp" -> { app.repo.removeApp(q.str("p")); JsonNull }
+        "saveAction" -> { val act: ActionDef = q.dec("action"); JsonPrimitive(app.repo.saveAction(act)) }
+        "deleteAction" -> { app.repo.deleteAction(q["id"]!!.jsonPrimitive.long); JsonNull }
+        "contacts" -> if (!has(Manifest.permission.READ_CONTACTS)) buildJsonObject { put("needsPermission", true) }
+            else buildJsonObject { put("results", buildJsonArray { app.repo.searchContacts(q.str("q")).forEach { c -> addJsonObject { put("name", c.name); put("number", c.number) } } }) }
+        "saveAlias" -> { app.repo.saveAlias(q.dec("alias")); JsonNull }
+        "deleteAlias" -> { app.repo.deleteAlias(q.str("alias")); JsonNull }
+        // assistant
+        "listen" -> { app.controller.startListening("Mic tap"); JsonNull }
+        "stopListen" -> { app.controller.cancelListening(); JsonNull }
+        "stop" -> { app.controller.stop(); JsonNull }
+        "command" -> { app.controller.handle(q.str("text")); JsonNull }
+        "approve" -> { app.controller.approve(q.dec("inputs")); JsonNull }
+        "reject" -> { app.controller.reject(); JsonNull }
+        "clearError" -> { app.controller.clearError(); JsonNull }
+        "run" -> { app.controller.execute(q.str("title"), q.dec("steps"), q.dec("inputs")); JsonNull }
+        "testStep" -> {
+            val svc = VaniAccessibilityService.instance
+            if (svc == null) JsonPrimitive("Failed: accessibility service is off.")
+            else { val s: Step = q.dec("step"); JsonPrimitive(try { "OK: " + StepExecutor(svc.driver()).runStep(s) } catch (e: StepFailure) { "Failed: " + e.message }) }
+        }
+        "record" -> {
+            val pkg = q.str("p"); val rec = app.recorder; val overlay = app.overlay
+            if (VaniAccessibilityService.instance == null) throw IllegalStateException("Turn on the accessibility service first (Settings > Permissions).")
+            rec.start(pkg)
+            overlay.showRecorder(onStop = {
+                rec.stop(); overlay.hideRecorder(); recJob?.cancel(); rec.review.value = pkg
+                a.startActivity(Intent(a, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }, countText = { "${rec.steps.value.size} steps" })
+            recJob?.cancel(); recJob = a.lifecycleScope.launch { rec.steps.collect { overlay.updateRecorder("${it.size} steps") } }
+            val li = app.repo.launchIntent(pkg)
+            if (li != null) { a.startActivity(li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); JsonNull } else JsonPrimitive("This app has no launcher activity; open it manually.")
+        }
+        "draft" -> {
+            val pkg = q.str("p"); val label = app.repo.snapshot().first.firstOrNull { it.packageName == pkg }?.label ?: pkg
+            val model = app.settings.prefs.first().model; val cmd = "In $label ($pkg): ${q.str("text")}"
+            val first = PlanValidator.validate(app.gemini.plan(cmd, listOf(AppDef(pkg, label)), model), setOf(pkg))
+            // One automatic retry that tells Gemini exactly what was wrong with its first plan.
+            val result = if (first is PlanResult.Invalid) PlanValidator.validate(app.gemini.plan(cmd + "\nYour previous plan was rejected: " + first.errors.joinToString(" ") + " Return a corrected plan.", listOf(AppDef(pkg, label)), model), setOf(pkg)) else first
+            when (result) { is PlanResult.Ok -> enc(result.steps); is PlanResult.Invalid -> throw IllegalStateException(result.errors.joinToString(" ")) }
+        }
+        // settings
+        "setPref" -> { setPref(q.str("key"), q["value"]!!.jsonPrimitive); prefsJson(app.settings.prefs.first()) }
+        "saveKey" -> saveKey(q.str("key"))
+        "models" -> modelsJson(app.gemini.listModels())
+        "savePico" -> { app.settings.savePicoKey(q.str("key")); prefsJson(app.settings.prefs.first()) }
+        "importPpn" -> { a.ppnLauncher.launch(arrayOf("*/*")); JsonNull }
+        "export" -> { a.exportLauncher.launch("vani-export.json"); JsonNull }
+        "import" -> { a.importLauncher.launch(arrayOf("application/json", "text/plain")); JsonNull }
+        "clearRuns" -> { app.repo.clearRuns(); JsonNull }
+        "openAssistantSettings" -> { a.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)); JsonNull }
+        "uiInfo" -> buildJsonObject { put("source", uiSource()); put("custom", a.customUi.absolutePath) }
+        "resetUi" -> { a.customUi.delete(); a.runOnUiThread { a.loadUi() }; JsonNull }
+        "reloadUi" -> { a.runOnUiThread { a.loadUi() }; JsonNull }
+        // chat
+        "chat" -> chat(q)
+        "applyProposal" -> JsonPrimitive(applyProposal(q["proposal"]!!.jsonObject))
+        else -> throw IllegalArgumentException("Unknown method $m")
+    }
+
+    private suspend fun setPref(k: String, v: JsonPrimitive) {
+        val s = app.settings
+        when (k) {
+            "silenceSec" -> s.setSilence(v.float)
+            "wakeSensitivity" -> s.setSens(v.float)
+            "volumeDoubleDown" -> s.setVolDD(v.boolean)
+            "volumeUpDown" -> s.setVolUD(v.boolean)
+            "confirmRisky" -> s.setConfirm(v.boolean)
+            "model" -> s.setModel(v.content)
+            "wakeEnabled" -> { s.setWake(v.boolean); if (v.boolean) WakeWordService.start(a) else WakeWordService.stop(a) }
+            "floatingButton" -> { s.setFloat(v.boolean); app.overlay.showFloatingButton(v.boolean) }
+            else -> throw IllegalArgumentException("Unknown setting $k")
+        }
+    }
+
+    private fun modelsJson(l: List<ModelInfo>) = buildJsonArray { l.forEach { m -> addJsonObject { put("id", m.id); put("name", m.displayName); put("desc", m.description) } } }
+
+    /** Real ListModels + generateContent request. The key is stored (encrypted) only if the test succeeds. */
+    private suspend fun saveKey(key: String): JsonElement {
+        val k = key.trim(); val model = app.settings.prefs.first().model
+        val list = app.gemini.listModels(k)
+        val use = if (list.any { it.id == model }) model else list.firstOrNull { it.id.contains("flash-lite") }?.id ?: list.firstOrNull { it.id.contains("flash") }?.id ?: model
+        val reply = app.gemini.test(k, use)
+        app.settings.saveGeminiKey(k); if (use != model) app.settings.setModel(use)
+        return buildJsonObject {
+            put("status", "Connected · $use replied “${reply.take(20)}”" + if (use != model) " ($model was not in your model list, switched)" else "")
+            put("models", modelsJson(list)); put("model", use)
+        }
+    }
+
+    private suspend fun chat(q: JsonObject): JsonElement {
+        val (apps, actions, _) = app.repo.snapshot()
+        val ctx = "Apps: " + (apps.map { it.label to it.packageName } + app.repo.installedApps().take(200).map { it.label to it.packageName }).distinct().joinToString { "${it.first}=${it.second}" } + "\nActions: " + actions.joinToString { "${it.name}@${it.packageName}" }
+        val hist = q["history"]!!.jsonArray.map { it.jsonObject.str("role") to it.jsonObject.str("text") }
+        val r = app.gemini.chat(hist, app.settings.prefs.first().model, ctx)
+        val errs = mutableListOf<String>()
+        val props = r.toolCalls.mapNotNull { c -> try { proposal(c) } catch (e: Exception) { errs += "I could not build that ${c.name} proposal (${e.message}). Try rephrasing."; null } }
+        return buildJsonObject {
+            put("text", (listOf(r.text.trim()) + errs).filter { it.isNotBlank() }.joinToString("\n"))
+            putJsonArray("proposals") { props.forEach { add(it) } }
+        }
+    }
+
+    private fun proposal(c: ToolCall): JsonObject? = when (c.name) {
+        "create_action" -> {
+            val pkg = c.args["packageName"]!!.jsonPrimitive.content
+            val planSteps = AppJson.decodeFromJsonElement<List<PlanStep>>(c.args["steps"] ?: throw IllegalArgumentException("it sent no steps"))
+            val known = app.repo.installedApps().map { it.packageName }.toSet() + pkg
+            when (val res = PlanValidator.validate(Plan("", planSteps), known)) {
+                is PlanResult.Ok -> buildJsonObject { put("kind", "action"); put("packageName", pkg); put("name", c.args["name"]!!.jsonPrimitive.content); put("steps", enc(res.steps)) }
+                is PlanResult.Invalid -> throw IllegalArgumentException(res.errors.joinToString(" "))
+            }
+        }
+        "set_setting" -> buildJsonObject { put("kind", "setting"); put("key", c.args["key"]?.jsonPrimitive?.content ?: ""); put("value", c.args["value"]?.jsonPrimitive?.content ?: "") }
+        else -> null
+    }
+
+    /** Runs only after the user taps Approve in the UI. */
+    private suspend fun applyProposal(p: JsonObject): String = when (p.str("kind")) {
+        "action" -> {
+            val pkg = p.str("packageName")
+            if (app.repo.snapshot().first.none { it.packageName == pkg }) app.repo.addApp(pkg, pkg, true)
+            app.repo.saveAction(ActionDef(packageName = pkg, name = p.str("name"), steps = p.dec("steps"))); "Saved action “${p.str("name")}”."
+        }
+        "setting" -> when (p.str("key")) {
+            "silenceSec" -> p.str("value").toFloatOrNull()?.takeIf { it in 0.5f..10f }?.let { app.settings.setSilence(it); "Silence set to $it s." } ?: "Refused: silenceSec must be 0.5–10."
+            "model" -> { app.settings.setModel(p.str("value")); "Model set to ${p.str("value")}." }
+            "confirmRisky" -> { app.settings.setConfirm(p.str("value").toBooleanStrictOrNull() ?: true); "Updated confirmation setting." }
+            else -> "Refused: unknown setting “${p.str("key")}”."
+        }
+        else -> "Refused: unknown proposal."
+    }
+
+    // ---------- file picker results ----------
+    fun onPpn(u: Uri) { a.lifecycleScope.launch { runCatching {
+        val f = File(a.filesDir, "vani_wake.ppn"); a.contentResolver.openInputStream(u)!!.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+        app.settings.setWakeModel(f.absolutePath); emit("toast", JsonPrimitive("Wake word file imported.")); emit("resume", JsonNull)
+    }.onFailure { emit("toast", JsonPrimitive("Import failed: ${it.message}")) } } }
+    fun onExport(u: Uri) { a.lifecycleScope.launch { runCatching {
+        val t = app.repo.exportJson(); a.contentResolver.openOutputStream(u)!!.use { it.write(t.toByteArray()) }; emit("toast", JsonPrimitive("Exported."))
+    }.onFailure { emit("toast", JsonPrimitive("Export failed: ${it.message}")) } } }
+    fun onImport(u: Uri) { a.lifecycleScope.launch {
+        val msg = runCatching { app.repo.importJson(a.contentResolver.openInputStream(u)!!.bufferedReader().readText()) }.getOrElse { "Import failed: ${it.message}" }
+        emit("toast", JsonPrimitive(msg)); emit("resume", JsonNull)
+    } }
+}
