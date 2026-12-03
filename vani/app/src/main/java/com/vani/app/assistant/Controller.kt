@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
+import android.content.ContentUris
+import android.provider.ContactsContract
+import android.provider.MediaStore
 import com.vani.app.data.*
 import com.vani.app.data.Target
 import com.vani.app.executor.*
@@ -70,6 +73,8 @@ class Controller(private val ctx: Context, private val repo: Repo, private val s
                 is LocalIntent.OpenApp -> stage("Open ${m.app.label}", listOf(Step(StepType.LAUNCH, value = m.app.packageName)), emptyMap(), null, false)
                 is LocalIntent.CallContact -> call(m.alias)
                 is LocalIntent.Message -> sendMessage(m.rest, m.packageName, aliases)
+                                is LocalIntent.SendMedia -> sendMedia(m.kind, m.rest, aliases)
+                                is LocalIntent.Email -> sendEmail(m.rest)
                 LocalIntent.None -> askGemini(command, withContext(Dispatchers.IO) { repo.installedApps().map { AppDef(it.packageName, it.label) } }.ifEmpty { apps })
             }
         }
@@ -162,7 +167,71 @@ class Controller(private val ctx: Context, private val repo: Repo, private val s
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$num?text=" + Uri.encode(msg))).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val send = Step(StepType.TAP, Target(viewId = "$pkg:id/send", contentDesc = "Send"), timeoutMs = 8000)
         stage("Send \u201C$msg\u201D to $who on WhatsApp", listOf(send), emptyMap(), null, false, intent)
-    }
+            }
+
+            /** Sends the newest photo / video / screenshot to a contact on WhatsApp straight from the gallery (no picker, no menu hunting). */
+            private suspend fun sendMedia(kind: String, rest: String, aliases: List<ContactAlias>) {
+                val pkg = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { repo.isInstalled(it) }
+                if (pkg == null) { set { it.copy(status = "Idle", error = "WhatsApp is not installed.") }; return }
+                val name = rest.replace(Regex("\\s+(on|in|via|through)\\s+(whatsapp|wa)$", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("^(on\\s+)?(whatsapp|wa)\\s+(to\\s+)?", RegexOption.IGNORE_CASE), "").trim()
+                val found = aliases.firstOrNull { it.alias.equals(name, true) || it.contactName.equals(name, true) }
+                    ?.number?.takeIf { it.trim().startsWith("+") }?.let { name to it.filter(Char::isDigit) }
+                    ?: withContext(Dispatchers.IO) { repo.whatsappNumber(name) }
+                if (found == null) {
+                    set { it.copy(status = "Idle", error = "Could not find \u201C$name\u201D on WhatsApp. Allow Contacts in Settings > Permissions, or use a +country-code alias.") }; return
+                }
+                val media = try { withContext(Dispatchers.IO) { latestMedia(kind) } } catch (e: SecurityException) {
+                    set { it.copy(status = "Idle", error = "Vani cannot read your gallery. Allow Photos and videos for Vani in Android app settings.") }; return
+                }
+                if (media == null) { set { it.copy(status = "Idle", error = "No $kind found in the gallery.") }; return }
+                val (uri, mime) = media
+                val intent = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).putExtra("jid", "${found.second}@s.whatsapp.net")
+                    .setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val send = Step(StepType.TAP, Target(viewId = "$pkg:id/send", contentDesc = "Send"), timeoutMs = 10000)
+                stage("Send latest $kind to ${found.first} on WhatsApp", listOf(send), emptyMap(), null, false, intent)
+            }
+
+            /** Opens a pre-filled Gmail compose (subject included, so Gmail's "no subject" dialog never blocks), then taps Send. */
+            private suspend fun sendEmail(rest: String) {
+                val pkg = "com.google.android.gm"
+                if (!repo.isInstalled(pkg)) { set { it.copy(status = "Idle", error = "Gmail is not installed.") }; return }
+                val words = rest.split(Regex("\\s+")).filter { it.isNotBlank() }
+                var addr: String? = null; var text = ""
+                if (words.firstOrNull()?.contains("@") == true) { addr = words[0]; text = words.drop(1).joinToString(" ") }
+                else for (k in words.size - 1 downTo 1) {
+                    val e = withContext(Dispatchers.IO) { emailFor(words.take(k).joinToString(" ")) }
+                    if (e != null) { addr = e; text = words.drop(k).joinToString(" "); break }
+                }
+                val body = text.replace(Regex("^(saying|that|says)\\s+", RegexOption.IGNORE_CASE), "").trim()
+                if (addr == null || body.isBlank()) {
+                    set { it.copy(status = "Idle", error = "Say it like: email <name or address> <your message>. A contact needs an email address and Contacts must be allowed.") }; return
+                }
+                val subject = body.split(" ").take(6).joinToString(" ")
+                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).putExtra(Intent.EXTRA_EMAIL, arrayOf(addr))
+                    .putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, body).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val send = Step(StepType.TAP, Target(viewId = "$pkg:id/send", contentDesc = "Send"), timeoutMs = 10000)
+                stage("Email \u201C$subject\u201D to $addr", listOf(send), emptyMap(), null, false, intent)
+            }
+
+            private fun emailFor(name: String): String? = runCatching {
+                ctx.contentResolver.query(ContactsContract.CommonDataKinds.Email.CONTENT_URI, arrayOf(ContactsContract.CommonDataKinds.Email.ADDRESS),
+                    "${ContactsContract.Contacts.DISPLAY_NAME} LIKE ?", arrayOf("%$name%"), null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            }.getOrNull()
+
+            /** Newest image / video / screenshot in the gallery as (content uri, mime type). Throws SecurityException without gallery permission. */
+            private fun latestMedia(kind: String): Pair<Uri, String>? {
+                val video = kind == "video"
+                val base = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                val shot = kind == "screenshot"
+                val sel = if (shot) "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?" else null
+                val args = if (shot) arrayOf("%screenshot%") else null
+                ctx.contentResolver.query(base, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.MIME_TYPE), sel, args, "${MediaStore.MediaColumns.DATE_ADDED} DESC")?.use { c ->
+                    if (!c.moveToFirst()) return null
+                    return ContentUris.withAppendedId(base, c.getLong(0)) to (c.getString(1) ?: if (video) "video/*" else "image/*")
+                }
+                return null
+            }
 
     private suspend fun askGemini(command: String, apps: List<AppDef>) {
         set { it.copy(thinking = true, status = "Asking Gemini…") }

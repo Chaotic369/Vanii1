@@ -9,6 +9,10 @@ sealed interface LocalIntent {
     /** "message <contact> <text>": [rest] still holds contact + text together; the Controller splits it using the phone's contacts. */
     data class Message(val packageName: String, val rest: String) : LocalIntent
     data class CallContact(val alias: ContactAlias) : LocalIntent
+        /** "send photo to <contact>": [kind] is photo/video/screenshot..., [rest] is the contact name. */
+        data class SendMedia(val kind: String, val rest: String) : LocalIntent
+        /** "email <name or address> <text>". */
+        data class Email(val rest: String) : LocalIntent
     data class NeedsSetup(val action: ActionDef) : LocalIntent
     data object None : LocalIntent
 }
@@ -22,7 +26,9 @@ class IntentMatcher(
     private fun normKeep(s: String) = s.replace(Regex("[^\\p{L}\\p{N}\\{\\} ]"), " ").replace(Regex("\\s+"), " ").trim()
     private val fillers = Regex("^(vani|hey vani|ok vani|please|can you|could you)\\s+")
     private val rawFillers = Regex("""^(?:(?:hey |ok )?vani[,\s]+)?(?:(?:please|can you|could you)\s+)*""", RegexOption.IGNORE_CASE)
-    private val messageRx = Regex("""^(?:(?:open|launch|start)\s+(\w+)\s+(?:and\s+)?)?(?:send\s+(?:a\s+)?(?:message|msg|text)(?:\s+to)?|message|msg|text|whatsapp)\s+(.+)$""", RegexOption.IGNORE_CASE)
+    private val messageRx = Regex("""^(?:(?:open|launch|start)\s+(\w+)\s+(?:and\s+)?)?(?:send\s+(?:(?:a\s+)?(?:message|msg|text)\s+)?(?:to\s+)?|(?:message|msg|text|whatsapp)\s+(?:to\s+)?)(.+)$""", RegexOption.IGNORE_CASE)
+        private val mediaRx = Regex("""^(?:(?:open|launch|start)\s+\w+\s+(?:and\s+)?)?send\s+(?:(?:my|the|a|an|last|latest|recent|new)\s+)*(photo|picture|pic|image|video|screenshot|selfie)s?\s+(?:to\s+)?(.+)$""", RegexOption.IGNORE_CASE)
+        private val emailRx = Regex("""^(?:send\s+(?:an?\s+)?)?(?:email|e-mail|mail|gmail)\s+(?:to\s+)?(.+)$""", RegexOption.IGNORE_CASE)
 
     fun match(raw: String): LocalIntent {
         var c = norm(raw)
@@ -57,10 +63,12 @@ class IntentMatcher(
         }
         // 2b. built-in WhatsApp message (case of the text is kept): "message RCB hi", "open WhatsApp message RCB hi"
         val rawClean = raw.trim().replace(Regex("\\s+"), " ").replace(rawFillers, "")
-        messageRx.find(rawClean)?.let { m ->
-            val hint = m.groupValues[1].lowercase()
-            if (hint.isEmpty() || hint == "whatsapp" || hint == "wa") return LocalIntent.Message("com.whatsapp", m.groupValues[2].trim())
-        }
+        mediaRx.find(rawClean)?.let { m -> return LocalIntent.SendMedia(m.groupValues[1].lowercase(), m.groupValues[2].trim()) }
+                emailRx.find(rawClean)?.let { m -> return LocalIntent.Email(m.groupValues[1].trim()) }
+                messageRx.find(rawClean)?.let { m ->
+                    val hint = m.groupValues[1].lowercase()
+                    if (hint.isEmpty() || hint == "whatsapp" || hint == "wa") return LocalIntent.Message("com.whatsapp", m.groupValues[2].trim().replace(Regex("^(?:on\\s+)?(?:whatsapp|wa)\\s+(?:to\\s+)?", RegexOption.IGNORE_CASE), ""))
+                }
         // 3. "open <app>"
         Regex("^(open|launch|start)\\s+(.+)$").find(c)?.let { m ->
             val q = m.groupValues[2]

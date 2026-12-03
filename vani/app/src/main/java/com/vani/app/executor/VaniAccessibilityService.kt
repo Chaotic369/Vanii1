@@ -77,7 +77,8 @@ class VaniAccessibilityService : AccessibilityService() {
     }
 
     fun driver(): ScreenDriver = object : ScreenDriver {
-        override suspend fun root(): UiNode? = rootInActiveWindow?.let { RealNode(it, this@VaniAccessibilityService) }
+        // Never drive Vani's own window: text and taps meant for another app must not land in Vani's own UI.
+                override suspend fun root(): UiNode? = rootInActiveWindow?.takeIf { it.packageName?.toString() != packageName }?.let { RealNode(it, this@VaniAccessibilityService) }
         override suspend fun currentPackage(): String? = rootInActiveWindow?.packageName?.toString()
         override suspend fun screenSize(): Pair<Int, Int> = resources.displayMetrics.let { it.widthPixels to it.heightPixels }
         override suspend fun tapAt(x: Int, y: Int) = gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, 60)
